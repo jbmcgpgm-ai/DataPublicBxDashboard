@@ -11,7 +11,7 @@
 <meta name="robots" content="noindex, nofollow">
 <!-- Politique de sécurité de contenu (audit du 16/11/2026, S-01) : seuls les scripts de la page
      (empreintes calculées par generate_dashboard.py) et les fichiers de cartes du site s'exécutent. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-pivmVCUzs/YEuvu/Exf8IK5VJ3JmQhPb37DoNuzmKkw=' 'sha256-bAcFRDma4hWmW/LOLngpCd2Ojoj2EJ7/CE3G+2EC4I8=' 'sha256-QQ+cjcDyAPK8K8zI27231VxTbYjk0ItRt0GsLfnbaZ8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-loGKQvncgO7XIizQxt2RBo0g4LS+A4NrUPiXjfQaibI=' 'sha256-bAcFRDma4hWmW/LOLngpCd2Ojoj2EJ7/CE3G+2EC4I8=' 'sha256-QQ+cjcDyAPK8K8zI27231VxTbYjk0ItRt0GsLfnbaZ8='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
   @font-face {
     font-family: 'Spectral';
@@ -161,6 +161,7 @@
     font-weight: 600;
   }
   /* Bas de page (décision 143) */
+  p.def-text[role="alert"] { white-space: pre-line; }
   footer.pied-site { margin: 32px 0 16px; padding-top: 16px; border-top: 1px solid var(--line-strong); font-size: 14px; color: var(--ink-secondary); }
   footer.pied-site p { margin: 0 0 6px; }
   footer.pied-site a { color: inherit; text-decoration: underline; overflow-wrap: anywhere; }
@@ -1394,16 +1395,24 @@ function carteChargerScript(url, cb) {
 // Microsoft) ; en ouverture locale, le dossier « cartes » manque à côté de index.html ; sinon, coupure du réseau.
 function carteMessageEchec(objet) {
   const hote = String(location.hostname || '').toLowerCase();
-  if (/(^|\.)sharepoint\.com$/.test(hote) || /(^|\.)onedrive\.(live\.)?com$/.test(hote)) {
-    return objet + ' ne peut pas être chargé depuis SharePoint ou OneDrive dans le navigateur. ' +
-      'Ouvrez index.html depuis l’explorateur de fichiers (dossier OneDrive synchronisé sur votre poste) : voir LISEZ-MOI.txt.';
-  }
   if (location.protocol === 'file:') {
-    // Cas vu le 27/11/2026 : dossier OneDrive / Teams synchronisé dont les fichiers sont restés « en ligne seulement ».
-    return objet + ' n’a pas pu être chargé : le dossier « cartes » doit se trouver à côté de index.html et être présent ' +
-      'sur ce poste. Dossier OneDrive ou Teams : clic droit sur le dossier, puis « Toujours conserver sur cet appareil ».';
+    // Cas vu le 27/11/2026 : dossier OneDrive / Teams synchronisé dont les fichiers sont restés «\u00a0en ligne seulement\u00a0».
+    return objet + ' n’a pas pu être chargé : le dossier «\u00a0cartes\u00a0» doit se trouver à côté de index.html et être présent ' +
+      'sur ce poste. Dossier OneDrive ou Teams : clic droit sur le dossier, puis «\u00a0Toujours conserver sur cet appareil\u00a0».';
   }
-  return objet + ' n’a pas pu être chargé (connexion interrompue ?).';
+  // Site public (GitHub Pages) ou poste de développement : vraie coupure réseau probable.
+  if (/(^|\.)github\.io$/.test(hote) || hote === 'localhost' || hote === '127.0.0.1') {
+    return objet + ' n’a pas pu être chargé (connexion interrompue ?). Rechargez la page.';
+  }
+  // Partout ailleurs : page ouverte dans Teams, SharePoint ou OneDrive (adresses Microsoft variables, vu le
+  // 27/11/2026), qui ne servent pas les fichiers de cartes. On donne la marche à suivre du LISEZ-MOI.
+  return objet + ' ne peut pas être chargé quand la page est ouverte dans Teams, SharePoint ou OneDrive.\n' +
+    'Pour que les cartes fonctionnent (à faire une seule fois) :\n' +
+    '1. Dans Teams, onglet «\u00a0Fichiers\u00a0» du canal, cliquez sur «\u00a0Ajouter un raccourci à OneDrive\u00a0».\n' +
+    '2. Dans l’explorateur de fichiers de votre poste, ouvrez «\u00a0OneDrive - SCNBDX\u00a0», faites un clic droit sur le ' +
+    'dossier de l’Observatoire, puis «\u00a0Toujours conserver sur cet appareil\u00a0».\n' +
+    '3. Dans ce dossier, double-cliquez sur index.html : l’Observatoire s’ouvre dans votre navigateur.\n' +
+    'Détails : fichier LISEZ-MOI.txt, dans le même dossier que index.html.';
 }
 
 function carteFichiersPour(carteId) {
