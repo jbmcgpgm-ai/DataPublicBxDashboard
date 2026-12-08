@@ -11,6 +11,7 @@ __pycache__/
 
 # Sortie de scripts/livrable/generate_dashboard.py (régénérable)
 dist/
+dist_interne/
 
 # Dossiers d attente de l actualisation planifiee (regenerables). Ancre a la racine
 # (revue du 16/11/2026, M-02) : sans le « / » initial, scripts/actualisation/ etait ignore aussi.
