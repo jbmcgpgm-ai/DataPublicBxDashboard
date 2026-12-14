@@ -11,7 +11,7 @@
 <meta name="robots" content="noindex, nofollow">
 <!-- Politique de sécurité de contenu (audit du 16/11/2026, S-01) : seuls les scripts de la page
      (empreintes calculées par generate_dashboard.py) et les fichiers de cartes du site s'exécutent. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-v975OeFltYfyE3wPJxYdUNlEpPooWbU66VJepQXbZ74=' 'sha256-FnS5570n6maqPNyBz29tZDw1OhKxciM88HYTGBglfHc=' 'sha256-R9eK2XI3Yupbba2XT5VbouJG0fdJyfE0Ipo847PtHrE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-v975OeFltYfyE3wPJxYdUNlEpPooWbU66VJepQXbZ74=' 'sha256-w9LOWAXELYc8e6bhzHBg/04dUzf60EqncLRUObVntS4=' 'sha256-R9eK2XI3Yupbba2XT5VbouJG0fdJyfE0Ipo847PtHrE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
   @font-face {
     font-family: 'Spectral';
@@ -1408,6 +1408,8 @@
   .energies-territoire { margin: 12px 0; }
   .energies-synthese { font-size: 14px; font-weight: 600; margin: 8px 0 4px; }
   /* Lignes secondaires du panorama : plus petites, couleur #595959 (contraste 7:1 sur blanc). */
+  /* Avertissement sous le titre d'un camembert (texte #1f1f1f, filet #b35900). */
+  .energies-avis { font-size: 13px; margin: 4px 0 6px; padding: 4px 8px; border-left: 4px solid #b35900; background: #fff4e5; color: #1f1f1f; }
   .energies-ligne-discrete th, .energies-ligne-discrete td { font-size: 12px; color: #595959; font-weight: 400; }
 </style>
 </head>
@@ -7479,11 +7481,12 @@ function prechargerCartes() {
   }
 
   // Camembert + tableau (territoire entier) : segments {cle, libelle, valeur}, unité affichée, décimales.
-  function energiesCamembert(id, titre, segments, unite, dec, centre, note) {
+  function energiesCamembert(id, titre, segments, unite, dec, centre, note, avis) {
     const EN = window.Energies;
     const segs = segments.filter(function (s) { return s.valeur > 0; });
     const total = segs.reduce(function (a, s) { return a + s.valeur; }, 0);
     let h = '<figure class="energies-camembert" id="' + id + '"><figcaption class="chart-title">' + escHtml(titre) + '</figcaption>';
+    if (avis) h += '<p class="energies-avis" id="' + id + '-avis">' + escHtml(avis) + '</p>';
     if (!total) return h + '<p class="no-data-note">Aucune valeur.</p></figure>';
     const built = ciPieSegmentsSvg(segs.map(function (s) {
       return { label: escHtml(s.libelle), value: s.valeur, unite: unite === 'logements' ? 'logements' : '', color: EN.COULEURS[s.cle][0], textColor: EN.COULEURS[s.cle][1] };
@@ -7519,9 +7522,12 @@ function prechargerCartes() {
     let h = '<div class="energies-territoire" id="energies-territoire"><p class="chart-title">Chiffres pour ' + escHtml(nom) + '</p><div class="energies-camemberts">';
     h += energiesCamembert('energies-camembert-logements', 'Logements par énergie principale de chauffage (types cochés), ' + d.millesime_rp,
       segL, 'logements', 0, 'logements', 'Source : ' + d.sources.rp + '.');
-    h += energiesCamembert('energies-camembert-gwh', 'Consommation mesurée du résidentiel par énergie, ' + d.annee + ' (GWh)',
-      segG, 'GWh', 1, 'GWh', 'Source : ' + d.sources.sdes + '. Fioul, GPL et bois : non publiés localement ; consommations non publiées par type de logement.' +
-      (secret ? ' * : au moins une valeur masquée par le SDES (secret statistique), non comptée.' : ''));
+    // Le SDES ne publie pas les GWh par type de logement : ce camembert ne suit pas les cases (retour du porteur du 14/12, décision 192).
+    const tousTypes = ENERGIES_FOS_TYPES.every(function (k) { return e.chTypes.indexOf(k) !== -1; });
+    h += energiesCamembert('energies-camembert-gwh', 'Consommation mesurée de tout le résidentiel par énergie (tous types de logement), ' + d.annee + ' (GWh)',
+      segG, 'GWh', 1, 'GWh', 'Source : ' + d.sources.sdes + '. Fioul, GPL et bois : non publiés localement.' +
+      (secret ? ' * : au moins une valeur masquée par le SDES (secret statistique), non comptée.' : ''),
+      tousTypes ? '' : 'Ce camembert ne change pas avec les types de logement cochés : le SDES ne publie pas la consommation par type de logement.');
     return h + '</div></div>';
   }
 
@@ -7796,6 +7802,10 @@ function prechargerCartes() {
       const legende = EN.ENJEUX.map(function (x, k) { return { couleur: x.couleur, libelle: x.libelle, nb: r.enjeux.effectifs[k] }; });
       classes = { couleurs: EN.ENJEUX.map(function (x) { return x.couleur; }), classeDe: r.enjeux.classeDe, legende: legende, mode: 'medianes' };
     } else {
+      // Valeurs arrondies à la précision affichée avant le classement : sans cela, 99,99999 % et 100 % faisaient
+      // deux classes « 100 % » (retour du porteur du 14/12, décision 193).
+      const p10 = Math.pow(10, dec);
+      Object.keys(r.valeurs).forEach(function (c) { r.valeurs[c] = Math.round(r.valeurs[c] * p10) / p10; });
       classes = Object.keys(r.valeurs).length ? CreateurCarte.calculerClasses(r.valeurs, null, unite) : { couleurs: [], classeDe: {}, legende: [] };
     }
     html += '<div class="energies-carte">' + CreateurCarte.construireSvg({ maille: maille, valeurs: r.valeurs, classes: classes,
@@ -7817,7 +7827,9 @@ function prechargerCartes() {
         EN.nombre(r.enjeux.medianeVolume, 0) + ' logements et ' + EN.nombre(r.enjeux.medianePart, 1) + ' %. Une zone est « élevée » quand elle dépasse strictement la médiane.</p>';
       html += energiesTableauFossilesGwh(d, e);
     } else {
-      html += '<p class="pyramide-methode">Classes de même effectif.</p>';
+      html += classes.legende.length === 1
+        ? '<p class="pyramide-methode" id="energies-valeur-unique">Toutes les zones ont la même valeur : la carte ne les distingue pas.</p>'
+        : '<p class="pyramide-methode">Classes de même effectif.</p>';
     }
     if (theme === 'chauffage') {
       html += '<p class="energies-synthese" id="energies-synthese">' + escHtml(energiesSyntheseMix(d, e)) + '</p>';
