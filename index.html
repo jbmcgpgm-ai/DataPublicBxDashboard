@@ -11,7 +11,7 @@
 <meta name="robots" content="noindex, nofollow">
 <!-- Politique de sécurité de contenu (audit du 16/11/2026, S-01) : seuls les scripts de la page
      (empreintes calculées par generate_dashboard.py) et les fichiers de cartes du site s'exécutent. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-v975OeFltYfyE3wPJxYdUNlEpPooWbU66VJepQXbZ74=' 'sha256-w9LOWAXELYc8e6bhzHBg/04dUzf60EqncLRUObVntS4=' 'sha256-R9eK2XI3Yupbba2XT5VbouJG0fdJyfE0Ipo847PtHrE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-v975OeFltYfyE3wPJxYdUNlEpPooWbU66VJepQXbZ74=' 'sha256-w9LOWAXELYc8e6bhzHBg/04dUzf60EqncLRUObVntS4=' 'sha256-Fs/i7kwRKEQ10dqFeqzZNcIEnlltF5kUR5L3R9RY4Hw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
   @font-face {
     font-family: 'Spectral';
@@ -10342,11 +10342,12 @@ function prechargerCartes() {
   }
 
   // Colonnes d'adresse reconnues par leur nom (même principe que H-A), modifiables à l'écran.
-  const NOMS_ADRESSE = ['adresse', 'adresse_complete', 'adressecomplete', 'adresse_postale', 'address', 'adr', 'voie',
-    'nom_voie', 'rue', 'libelle_voie'];
-  const NOMS_NUMERO = ['numero', 'num', 'no', 'n', 'numero_voie', 'num_voie', 'numero_de_voie'];
-  const NOMS_CP = ['code_postal', 'codepostal', 'cp', 'postcode'];
-  const NOMS_COMMUNE = ['commune', 'ville', 'nom_commune', 'city'];
+  // Pluriels acceptés (« Adresses », « Villes »…) : retour du porteur du 14/12/2026 (décision 194).
+  const NOMS_ADRESSE = ['adresse', 'adresses', 'adresse_complete', 'adressecomplete', 'adresse_postale', 'adressepostale',
+    'address', 'adr', 'voie', 'nom_voie', 'nomvoie', 'rue', 'libelle_voie', 'libellevoie'];
+  const NOMS_NUMERO = ['numero', 'numeros', 'num', 'no', 'n', 'numero_voie', 'num_voie', 'numero_de_voie', 'numerodevoie'];
+  const NOMS_CP = ['code_postal', 'codepostal', 'codes_postaux', 'codespostaux', 'cp', 'postcode'];
+  const NOMS_COMMUNE = ['commune', 'communes', 'ville', 'villes', 'nom_commune', 'nomcommune', 'city'];
 
   /** Indices proposés pour l'adresse, le numéro, le code postal et la commune (-1 si non reconnue). */
   function proposerColonnesAdresse(colonnes) {
@@ -10750,8 +10751,9 @@ function prechargerCartes() {
  * Lecture d'un tableau Excel (.xlsx) dans le navigateur, sans bibliothèque (choix du porteur, 08/12/2026, décision 162).
  *
  * Un fichier .xlsx est une archive ZIP de fichiers XML (format Office Open XML, norme ISO/IEC 29500). On lit :
- * le répertoire de l'archive, le classeur (première feuille), les textes partagés, les styles (pour reconnaître
- * les dates), puis les cellules de la première feuille. La décompression utilise DecompressionStream, fourni par
+ * le répertoire de l'archive, le classeur (liste des feuilles), les textes partagés, les styles (pour reconnaître
+ * les dates), puis les cellules de la feuille choisie (la première par défaut ; choix de la feuille et de la ligne
+ * des titres ajouté le 14/12/2026, décision 194). La décompression utilise DecompressionStream, fourni par
  * les navigateurs récents et par Node.js (tests : tests/analyse_carto.test.js).
  *
  * Sortie : la même forme que CreateurCarte.lireCsv : { separateur: ';', colonnes, lignes: [{numero, cellules}] }
@@ -10940,12 +10942,33 @@ function prechargerCartes() {
     return 'xl/' + cible.replace(/^\.\//, '');
   }
 
+  /** Nombre de cellules remplies d'une ligne. */
+  function nbRemplies(l) {
+    return l.cellules.filter(function (c) { return String(c).trim() !== ''; }).length;
+  }
+
   /**
-   * Lit la première feuille d'un classeur .xlsx.
-   * @param {ArrayBuffer|Uint8Array} octets
-   * @returns {Promise<{separateur, colonnes, lignes, feuille}>}
+   * Ligne des titres proposée (règle à valider par le porteur, hypothèse H-AC1 du 14/12/2026) : la première ligne
+   * qui a au moins deux cellules remplies. Une ligne de titre du tableau (une seule cellule, en haut de feuille)
+   * est ainsi sautée. Si aucune ligne n'a deux cellules, la première ligne remplie.
+   * @param {{numero, cellules}[]} lignes  lignes non vides, dans l'ordre
+   * @returns {number} numéro de ligne Excel
    */
-  function lireXlsx(octets) {
+  function proposerLigneEntete(lignes) {
+    const l = lignes.filter(function (x) { return nbRemplies(x) >= 2; })[0] || lignes[0];
+    return l ? l.numero : 1;
+  }
+
+  /**
+   * Lit une feuille d'un classeur .xlsx (la première par défaut).
+   * @param {ArrayBuffer|Uint8Array} octets
+   * @param {{feuille?: number, ligneEntete?: number}} [options]  feuille : rang dans le classeur (0 = première) ;
+   *        ligneEntete : numéro de la ligne des titres (sinon proposée par proposerLigneEntete)
+   * @returns {Promise<{separateur, colonnes, lignes, feuille, feuilles, rangFeuille, apercu, cheminFeuille, ligneEntete}>}
+   *        feuilles : noms de toutes les feuilles ; apercu : les 15 premières lignes remplies, pour choisir la ligne des titres
+   */
+  function lireXlsx(octets, options) {
+    const o = options || {};
     const d = octets instanceof Uint8Array ? octets : new Uint8Array(octets);
     let entrees;
     try { entrees = repertoireZip(d); } catch (e) { return Promise.reject(e); }
@@ -10953,11 +10976,13 @@ function prechargerCartes() {
     return Promise.all(['xl/workbook.xml', 'xl/_rels/workbook.xml.rels', 'xl/sharedStrings.xml', 'xl/styles.xml']
       .map(function (n) { return lireEntree(d, entrees, n); })).then(function (x) {
       const classeur = x[0], liens = x[1] || '';
-      const premiere = /<sheet\b[^>]*>/.exec(classeur);
-      if (!premiere) throw new Error('Le classeur ne contient aucune feuille.');
-      const nomFeuille = attribut(premiere[0], 'name') || 'Feuille 1';
-      const rid = attribut(premiere[0], 'r:id');
-      let chemin = 'xl/worksheets/sheet1.xml';
+      const balises = classeur.match(/<sheet\b[^>]*>/g) || [];
+      if (!balises.length) throw new Error('Le classeur ne contient aucune feuille.');
+      const feuilles = balises.map(function (b, i) { return attribut(b, 'name') || ('Feuille ' + (i + 1)); });
+      const rang = Number.isInteger(o.feuille) && o.feuille >= 0 && o.feuille < balises.length ? o.feuille : 0;
+      const nomFeuille = feuilles[rang];
+      const rid = attribut(balises[rang], 'r:id');
+      let chemin = 'xl/worksheets/sheet' + (rang + 1) + '.xml';
       liens.replace(/<Relationship\b[^>]*>/g, function (b) {
         if (attribut(b, 'Id') === rid) chemin = cheminCible(attribut(b, 'Target'));
         return b;
@@ -10966,21 +10991,26 @@ function prechargerCartes() {
       const partages = textesPartages(x[2]), dates = stylesDates(x[3]);
       return lireEntree(d, entrees, chemin).then(function (feuille) {
         if (!feuille) throw new Error('Feuille « ' + nomFeuille + ' » introuvable dans le classeur.');
-        const toutes = lireFeuille(feuille, partages, dates, systeme1904).filter(function (l) {
-          return l.cellules.some(function (c) { return String(c).trim() !== ''; });
-        });
-        if (!toutes.length) throw new Error('La première feuille (« ' + nomFeuille + ' ») est vide.');
-        const entete = toutes[0];
+        const toutes = lireFeuille(feuille, partages, dates, systeme1904).filter(function (l) { return nbRemplies(l) > 0; });
+        if (!toutes.length) throw new Error('La feuille « ' + nomFeuille + ' » est vide.');
+        const demandee = toutes.filter(function (l) { return l.numero === o.ligneEntete; })[0];
+        const numEntete = demandee ? demandee.numero : proposerLigneEntete(toutes);
+        const iEntete = toutes.findIndex(function (l) { return l.numero === numEntete; });
+        const entete = toutes[iEntete];
         const n = entete.cellules.length;
+        const titres = entete.cellules;
         return {
           separateur: ';',
           feuille: nomFeuille,
+          feuilles: feuilles,
+          rangFeuille: rang,
+          apercu: toutes.slice(0, 15).map(function (l) { return { numero: l.numero, cellules: l.cellules.slice() }; }),
           // Pour le fichier enrichi qui garde la mise en forme (décision 166) : fichier XML de la feuille lue
-          // dans l'archive, et numéro de sa ligne d'en-tête.
+          // dans l'archive, et numéro de sa ligne d'en-tête. Les lignes au-dessus de l'en-tête ne sont pas des données.
           cheminFeuille: chemin,
           ligneEntete: entete.numero,
-          colonnes: entete.cellules.map(function (c, i) { return String(c).trim() || ('Colonne ' + (i + 1)); }),
-          lignes: toutes.slice(1).map(function (l) {
+          colonnes: titres.map(function (c, i) { return String(c).trim() || ('Colonne ' + (i + 1)); }),
+          lignes: toutes.slice(iEntete + 1).map(function (l) {
             const c = l.cellules.slice();
             while (c.length < n) c.push('');
             return { numero: l.numero, cellules: c };
@@ -10990,7 +11020,7 @@ function prechargerCartes() {
     });
   }
 
-  return { lireXlsx: lireXlsx, dateExcel: dateExcel, nombreTexte: nombreTexte, indiceColonne: indiceColonne,
+  return { lireXlsx: lireXlsx, proposerLigneEntete: proposerLigneEntete, dateExcel: dateExcel, nombreTexte: nombreTexte, indiceColonne: indiceColonne,
     textesPartages: textesPartages, stylesDates: stylesDates };
 }));
 
@@ -11445,8 +11475,15 @@ function prechargerCartes() {
       '<p class="cc-aide" id="ac-fichier-aide">Une ligne par donnée (par exemple une demande), avec ses coordonnées : ' +
       'en degrés, comme un GPS (latitude et longitude, exemple : 44,8378 et -0,5792), ou en Lambert 93, en mètres ' +
       '(Y et X, exemple : 6421813 et 417241) ; ou avec son adresse à Bordeaux (exemple : 12 bis rue Kléber 33200 Bordeaux). ' +
-      'Tableau Excel (.xlsx, première feuille lue) ou CSV, 50 Mo au plus, titres des colonnes sur la première ligne.</p>' +
+      'Tableau Excel (.xlsx) ou CSV, 50 Mo au plus. Dans un classeur Excel, la feuille et la ligne des titres des colonnes se choisissent ci-dessous.</p>' +
       '<p class="cc-erreur" id="ac-fichier-err" role="alert"></p>' +
+      // Choix de la feuille et de la ligne des titres (retour du porteur du 14/12/2026, décision 194).
+      '<div id="ac-structure" hidden>' +
+      '<label for="ac-feuille">Feuille du classeur</label><select id="ac-feuille"></select>' +
+      '<label for="ac-entete">Ligne des titres des colonnes</label>' +
+      '<select id="ac-entete" aria-describedby="ac-entete-aide"></select>' +
+      '<p class="cc-aide" id="ac-entete-aide">Proposée : la première ligne qui a au moins deux cellules remplies. Les lignes au-dessus (titre du tableau, consignes) sont ignorées.</p>' +
+      '</div>' +
       '<div id="ac-colonnes" hidden>' +
       '<label for="ac-systeme">Système des coordonnées</label>' +
       '<select id="ac-systeme" aria-describedby="ac-systeme-aide"><option value="auto">Reconnaître automatiquement</option>' +
@@ -11480,6 +11517,10 @@ function prechargerCartes() {
     if ($('ac-dialog')) return;
     document.body.insertAdjacentHTML('beforeend', htmlDialogue());
     $('ac-fichier').addEventListener('change', lireFichier);
+    $('ac-feuille').addEventListener('change', function () { relireClasseur({ feuille: Number($('ac-feuille').value) }); });
+    $('ac-entete').addEventListener('change', function () {
+      relireClasseur({ feuille: Number($('ac-feuille').value), ligneEntete: Number($('ac-entete').value) });
+    });
     ['ac-col-lat', 'ac-col-lon', 'ac-systeme', 'ac-col-adresse', 'ac-col-numero', 'ac-col-cp', 'ac-col-commune'].forEach(function (id) {
       $(id).addEventListener('change', majRapport);
     });
@@ -11493,6 +11534,7 @@ function prechargerCartes() {
     etat.table = null; etat.rang = null; etat.origine = null; etat.positions = null; etat.homonymes = {}; etat.ambigues = {};
     erreurChamp('ac-fichier', '');
     $('ac-colonnes').hidden = true;
+    $('ac-structure').hidden = true;
     $('ac-rapport').innerHTML = '';
     if (!f) return;
     // Format d'abord, taille ensuite : le message dit la vraie raison du refus (décision 162).
@@ -11515,23 +11557,60 @@ function prechargerCartes() {
       if (excel) origine = new Uint8Array(octets);
       return excel ? window.LectureXlsx.lireXlsx(octets) : CC.lireCsv(CC.decoderTexte(octets));
     }).then(function (t) {
-      if (!t.colonnes.length || !t.lignes.length) {
-        $('ac-rapport').innerHTML = '';
-        erreurChamp('ac-fichier', 'Le fichier doit contenir des titres de colonnes et au moins une ligne de données.');
-        return;
-      }
-      etat.table = t; etat.nomFichier = f.name; etat.origine = origine;
-      // Toutes les listes proposent « aucune » : un fichier peut n'avoir que des coordonnées, ou qu'une adresse.
-      const options = '<option value="-1">(aucune)</option>' +
-        t.colonnes.map(function (c, i) { return '<option value="' + i + '">' + esc(c) + '</option>'; }).join('');
-      ['ac-col-lat', 'ac-col-lon', 'ac-col-adresse', 'ac-col-numero', 'ac-col-cp', 'ac-col-commune'].forEach(function (id) { $(id).innerHTML = options; });
-      const p = AC.proposerColonnesCoord(t.colonnes), a = AC.proposerColonnesAdresse(t.colonnes);
-      $('ac-col-lat').value = String(p.lat); $('ac-col-lon').value = String(p.lon);
-      $('ac-col-adresse').value = String(a.adresse); $('ac-col-numero').value = String(a.numero);
-      $('ac-col-cp').value = String(a.cp); $('ac-col-commune').value = String(a.commune);
-      $('ac-colonnes').hidden = false;
-      majRapport();
+      etat.nomFichier = f.name; etat.origine = origine;
+      installerTable(t);
     }).catch(function (e) { $('ac-rapport').innerHTML = ''; erreurChamp('ac-fichier', 'Lecture impossible : ' + e.message); });
+  }
+
+  /** Relit le classeur déjà chargé avec une autre feuille ou une autre ligne des titres. */
+  function relireClasseur(options) {
+    if (!etat.origine) return;
+    etat.rang = null; etat.positions = null; etat.homonymes = {}; etat.ambigues = {};
+    erreurChamp('ac-fichier', '');
+    window.LectureXlsx.lireXlsx(etat.origine, options).then(installerTable)
+      .catch(function (e) { $('ac-colonnes').hidden = true; $('ac-rapport').innerHTML = ''; erreurChamp('ac-fichier', 'Lecture impossible : ' + e.message); });
+  }
+
+  /** Listes « feuille » et « ligne des titres » d'un classeur Excel (cachées pour un CSV). */
+  function majStructure(t) {
+    if (!t.feuilles) { $('ac-structure').hidden = true; return; }
+    $('ac-feuille').innerHTML = t.feuilles.map(function (n, i) {
+      return '<option value="' + i + '">' + esc(n) + (i === 0 ? ' (première feuille)' : '') + '</option>';
+    }).join('');
+    $('ac-feuille').value = String(t.rangFeuille);
+    $('ac-feuille').disabled = t.feuilles.length < 2;
+    $('ac-entete').innerHTML = t.apercu.map(function (l) {
+      const remplies = l.cellules.filter(function (c) { return String(c).trim() !== ''; });
+      let texte = remplies.join(' | ');
+      if (texte.length > 70) texte = texte.slice(0, 69) + '…';
+      return '<option value="' + l.numero + '">Ligne ' + l.numero + ' : ' + esc(texte) + '</option>';
+    }).join('');
+    $('ac-entete').value = String(t.ligneEntete);
+    $('ac-structure').hidden = false;
+  }
+
+  function installerTable(t) {
+    etat.table = null;
+    majStructure(t);
+    if (!t.colonnes.length || !t.lignes.length) {
+      $('ac-colonnes').hidden = true;
+      $('ac-rapport').innerHTML = '';
+      erreurChamp('ac-fichier', t.feuilles
+        ? 'Aucune ligne de données sous la ligne des titres choisie. Choisissez une autre feuille ou une autre ligne des titres.'
+        : 'Le fichier doit contenir des titres de colonnes et au moins une ligne de données.');
+      return;
+    }
+    etat.table = t;
+    // Toutes les listes proposent « aucune » : un fichier peut n'avoir que des coordonnées, ou qu'une adresse.
+    const options = '<option value="-1">(aucune)</option>' +
+      t.colonnes.map(function (c, i) { return '<option value="' + i + '">' + esc(c) + '</option>'; }).join('');
+    ['ac-col-lat', 'ac-col-lon', 'ac-col-adresse', 'ac-col-numero', 'ac-col-cp', 'ac-col-commune'].forEach(function (id) { $(id).innerHTML = options; });
+    const p = AC.proposerColonnesCoord(t.colonnes), a = AC.proposerColonnesAdresse(t.colonnes);
+    $('ac-col-lat').value = String(p.lat); $('ac-col-lon').value = String(p.lon);
+    $('ac-col-adresse').value = String(a.adresse); $('ac-col-numero').value = String(a.numero);
+    $('ac-col-cp').value = String(a.cp); $('ac-col-commune').value = String(a.commune);
+    $('ac-colonnes').hidden = false;
+    majRapport();
   }
 
   function bilanHtml(r, nbLignes, dateBan) {
@@ -11645,7 +11724,7 @@ function prechargerCartes() {
     majHomonymes();
     if (typeof focus === 'string' && $(focus)) $(focus).focus();
     etat.rang = AC.rangerPositions(etat.table, etat.positions, zonage('quartier'), etat.ville);
-    let h = (etat.table.feuille ? '<p class="cc-aide">Feuille lue : « ' + esc(etat.table.feuille) + ' » (la première du classeur).</p>' : '') +
+    let h = (etat.table.feuille ? '<p class="cc-aide">Feuille lue : « ' + esc(etat.table.feuille) + ' », titres des colonnes en ligne ' + etat.table.ligneEntete + '.</p>' : '') +
       bilanHtml(etat.rang, etat.table.lignes.length, adresse ? etat.indexBan.date : null);
     if (!etat.rang.nbRangees) h += '<p class="cc-erreur">Aucune ligne n’a pu être placée. Vérifiez les colonnes et le système des coordonnées.</p>';
     zone.innerHTML = h;
