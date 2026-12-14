@@ -11,7 +11,7 @@
 <meta name="robots" content="noindex, nofollow">
 <!-- Politique de sécurité de contenu (audit du 16/11/2026, S-01) : seuls les scripts de la page
      (empreintes calculées par generate_dashboard.py) et les fichiers de cartes du site s'exécutent. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-v975OeFltYfyE3wPJxYdUNlEpPooWbU66VJepQXbZ74=' 'sha256-w9LOWAXELYc8e6bhzHBg/04dUzf60EqncLRUObVntS4=' 'sha256-YvBfcJKI3JDflQq1gePG1gFs7Ud5rpkk1mrrgn+W0wI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-uzvyzprd7ltAYz/M5qN8es4L9PYbg1nEVEf4hkLodvo=' 'sha256-w9LOWAXELYc8e6bhzHBg/04dUzf60EqncLRUObVntS4=' 'sha256-Qhv9gdUF0EgNP5EW2NUR8X6DnfHkw3l/e2y+3UesZ7c='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
   @font-face {
     font-family: 'Spectral';
@@ -1488,7 +1488,7 @@ const DATA = {"entites_villes":["Bordeaux (commune)","Bordeaux Métropole (EPCI)
 // de fichiers contiennent une empreinte du contenu : le navigateur les garde
 // en cache et ne retelecharge que ce qui a change d'un build a l'autre.
 const CARTE_DATA = { base: null, overlays: null, quartiers_vie: null, ban: null, pyramide: null, energies: null, cartes: [{"id":"population","label":"Population et ménages"},{"id":"pauvrete","label":"Pauvreté et niveau de vie"},{"id":"emploi","label":"Emploi et formation"},{"id":"logement","label":"Logement"},{"id":"energies","label":"Énergies"},{"id":"dvf","label":"Marché immobilier (DVF)"},{"id":"sirene","label":"Tissu économique (Sirene)"},{"id":"chaleur","label":"Chaleur et vulnérabilité"},{"id":"urbain","label":"Vie urbaine et sécurité"},{"id":"culture","label":"Culture et patrimoine"},{"id":"sante","label":"Santé"},{"id":"estimations","label":"Estimations du projet"}] };
-const CARTE_FICHIERS = {"cartes":{"population":"cartes/carte_population.b6b73a8af4.js","pauvrete":"cartes/carte_pauvrete.a89e5f21a1.js","emploi":"cartes/carte_emploi.6b96473922.js","logement":"cartes/carte_logement.a780f88fb3.js","energies":"cartes/carte_energies.0cd3308cd8.js","dvf":"cartes/carte_dvf.473f97361f.js","sirene":"cartes/carte_sirene.07f98587a0.js","chaleur":"cartes/carte_chaleur.6589efc129.js","urbain":"cartes/carte_urbain.22cef5e201.js","culture":"cartes/carte_culture.f3e49bf923.js","sante":"cartes/carte_sante.e6bc7bbc27.js","estimations":"cartes/carte_estimations.fffe64ed27.js"},"base":"cartes/carte_base.15a6bc6650.js","overlays":"cartes/carte_overlays.3813e7b2ed.js","quartiers_vie":"cartes/carte_quartiers_vie.634ec85bcb.js","ban":"cartes/ban_bordeaux.5e23f7a78b.js","pyramide":"cartes/pyramide_ages.87e7973af9.js","energies":"cartes/energies_donnees.b644bb97bf.js"};
+const CARTE_FICHIERS = {"cartes":{"population":"cartes/carte_population.b6b73a8af4.js","pauvrete":"cartes/carte_pauvrete.a89e5f21a1.js","emploi":"cartes/carte_emploi.6b96473922.js","logement":"cartes/carte_logement.a780f88fb3.js","energies":"cartes/carte_energies.0cd3308cd8.js","dvf":"cartes/carte_dvf.473f97361f.js","sirene":"cartes/carte_sirene.07f98587a0.js","chaleur":"cartes/carte_chaleur.6589efc129.js","urbain":"cartes/carte_urbain.22cef5e201.js","culture":"cartes/carte_culture.f3e49bf923.js","sante":"cartes/carte_sante.e6bc7bbc27.js","estimations":"cartes/carte_estimations.fffe64ed27.js"},"base":"cartes/carte_base.15a6bc6650.js","overlays":"cartes/carte_overlays.3813e7b2ed.js","quartiers_vie":"cartes/carte_quartiers_vie.634ec85bcb.js","ban":"cartes/ban_bordeaux.5cc9a33cc1.js","pyramide":"cartes/pyramide_ages.87e7973af9.js","energies":"cartes/energies_donnees.b644bb97bf.js"};
 
 // Quartiers de vie (décision 157, puis 168 du 09/12/2026 : open data, dans les deux versions du site) : leur calque
 // est ajouté aux surcouches dès que les deux fichiers sont arrivés, dans n'importe quel ordre.
@@ -10243,7 +10243,16 @@ function prechargerCartes() {
       liste.forEach(function (v) { v.parNumero.forEach(function (p) { reunies.parNumero.push(p); }); });
       courtes.set(c, reunies);
     });
-    return { voies: voies, courtes: courtes, cps: ban.cp.slice(), date: ban.date };
+    // H-AC4 (validée le 14/12/2026) : voies de la BAN sans adresse numérotée (BAL de la Ville), avec le centre de la voie.
+    // Elles ne servent qu'aux propositions : jamais de placement sans le choix de l'agent.
+    const sansAdresse = new Map(), courtesSans = new Map();
+    (ban.sansAdresse || []).forEach(function (s) {
+      const cle = normaliser(s[0]);
+      if (!sansAdresse.has(cle)) sansAdresse.set(cle, { cle: cle, nom: s[0], parNumero: [], sans: [] });
+      sansAdresse.get(cle).sans.push({ cp: ban.cp[s[1]], lon: ban.origine[0] + s[2] / 100000, lat: ban.origine[1] + s[3] / 100000 });
+    });
+    sansAdresse.forEach(function (v, cle) { const c = formeCourte(cle); if (!courtesSans.has(c)) courtesSans.set(c, v); });
+    return { voies: voies, courtes: courtes, sansAdresse: sansAdresse, courtesSans: courtesSans, cps: ban.cp.slice(), date: ban.date };
   }
 
   /**
@@ -10438,6 +10447,10 @@ function prechargerCartes() {
       const c = formeCourte(cle);
       index.approchees.push({ cle: cle, voie: v, court: c, corps: corps(c) });
     });
+    if (index.sansAdresse) index.sansAdresse.forEach(function (v, cle) {
+      const c = formeCourte(cle);
+      index.approchees.push({ cle: cle, voie: v, court: c, corps: corps(c) });
+    });
     return index.approchees;
   }
 
@@ -10514,6 +10527,8 @@ function prechargerCartes() {
     for (const n of variantesVoie(voieFichier)) {
       const v = index.voies.get(n) || (index.courtes && index.courtes.get(formeCourte(n)));
       if (v && v.cle.charAt(0) !== '~') return [{ cle: v.cle, voie: v, score: 1 }];
+      const s = index.sansAdresse && (index.sansAdresse.get(n) || index.courtesSans.get(formeCourte(n)));
+      if (s) return [{ cle: s.cle, voie: s, score: 1 }];
     }
     const essais = variantesVoie(nettoyerVoie(voieFichier)).map(function (e) { return decouperVoie(formeCourte(e)); });
     const res = [];
@@ -10541,6 +10556,7 @@ function prechargerCartes() {
   }
 
   function codesPostaux(voie) {
+    if (voie.sans) return voie.sans.map(function (e) { return e.cp; });
     const c = [];
     adressesVoie(voie).forEach(function (e) { if (c.indexOf(e.cp) < 0) c.push(e.cp); });
     return c;
@@ -10556,7 +10572,6 @@ function prechargerCartes() {
    */
   function proposerAdresses(index, a) {
     if (!a || !a.voie) return { propositions: [], sansNumero: !a || !a.numero };
-    if (!a.numero) return { propositions: [], sansNumero: true };
     const n = Number(a.numero);
     const candidats = [];
     // Comme chercherAdresse : un mot après le numéro peut être l'indice (« 12 B ») ou le début de la voie (« 9 cours … »).
@@ -10567,6 +10582,17 @@ function prechargerCartes() {
     lectures.forEach(function (lec) {
     const ind = lec.indice;
     voiesProches(index, lec.voie, a.cp).forEach(function (v) {
+      // H-AC4 : voie sans adresse numérotée dans la BAN : son centre, position approximative (numéro du fichier ignoré).
+      if (v.voie.sans) {
+        let points = v.voie.sans;
+        if (a.cp && points.some(function (e) { return e.cp === a.cp; })) points = points.filter(function (e) { return e.cp === a.cp; });
+        points.forEach(function (e) {
+          candidats.push({ e: { numero: '', indice: '', cp: e.cp, lon: e.lon, lat: e.lat }, v: v, rang: 0, ecart: 0, sans: true,
+            raison: (v.score < 1 ? 'nom de voie corrigé, ' : '') + 'voie sans adresse numérotée dans la BAN : centre de la voie, position approximative' });
+        });
+        return;
+      }
+      if (!a.numero) return;   // sans numéro : seules les voies sans adresse numérotée ont une position à proposer
       let adresses = adressesVoie(v.voie);
       if (a.cp && adresses.some(function (e) { return e.cp === a.cp; })) adresses = adresses.filter(function (e) { return e.cp === a.cp; });
       const ajouter = function (e, rang, raison) {
@@ -10587,7 +10613,8 @@ function prechargerCartes() {
             (x.indice === '' ? 0 : 1) - (y.indice === '' ? 0 : 1); });
         cote.slice(0, NB_PROPOSITIONS).forEach(function (e) { ajouter(e, 2, (nomCorrige ? 'nom de voie corrigé, ' : '') + 'numéro ' + a.numero + ' absent de la BAN'); });
         // H-AC3 (validée le 14/12/2026) : voie numérotée d'un seul côté dans la BAN : numéros les plus proches de l'autre côté.
-        if (!cote.length) {
+        // Seulement si le nom de voie est sûr : nom corrigé et autre côté à la fois, c'est trop incertain.
+        if (!cote.length && !nomCorrige) {
           adresses.slice().sort(function (x, y) { return Math.abs(Number(x.numero) - n) - Math.abs(Number(y.numero) - n) || Number(x.numero) - Number(y.numero) ||
             (x.indice === '' ? 0 : 1) - (y.indice === '' ? 0 : 1); })
             .slice(0, NB_PROPOSITIONS).forEach(function (e) {
@@ -10604,13 +10631,19 @@ function prechargerCartes() {
       if (vus[id] || propositions.length >= NB_PROPOSITIONS) return;
       vus[id] = 1;
       propositions.push({ numero: c.e.numero, indice: c.e.indice, voie: c.v.voie.nom, cleVoie: c.v.cle, cp: c.e.cp,
-        lon: c.e.lon, lat: c.e.lat, libelle: libelleNumero(c.e.numero, c.e.indice) + ' ' + c.v.voie.nom + ', ' + c.e.cp, raison: c.raison });
+        lon: c.e.lon, lat: c.e.lat, raison: c.raison, approximative: !!c.sans,
+        libelle: (c.sans ? '' : libelleNumero(c.e.numero, c.e.indice) + ' ') + c.v.voie.nom + ', ' + c.e.cp + (c.sans ? ' (sans numéro)' : '') });
     });
-    return { propositions: propositions, sansNumero: false };
+    return { propositions: propositions, sansNumero: !a.numero };
   }
 
   /** Position d'une correction (adresse de la BAN : numéro, indice, clé de voie, code postal) ; null si elle n'existe plus. */
   function positionCorrection(index, c) {
+    if (!c.numero) {   // H-AC4 : centre d'une voie sans adresse numérotée
+      const s = index.sansAdresse && index.sansAdresse.get(c.cleVoie);
+      const e = s && s.sans.filter(function (x) { return x.cp === c.cp; })[0];
+      return e ? { lon: e.lon, lat: e.lat } : null;
+    }
     const v = index.voies.get(c.cleVoie);
     if (!v) return null;
     let trouve = null;
@@ -10659,7 +10692,8 @@ function prechargerCartes() {
       const ecr = { numero: normaliser(v('ecriture_numero')), indice: normaliser(v('ecriture_indice')),
         voie: normaliser(v('ecriture_voie')), cp: normaliser(v('ecriture_code_postal')).replace(/\s/g, '') };
       const prop = { numero: normaliser(v('ban_numero')), indice: normaliser(v('ban_indice')), voie: v('ban_voie'), cp: v('ban_code_postal') };
-      if (!ecr.voie || !/^\d+$/.test(prop.numero) || !prop.voie || !/^\d{5}$/.test(prop.cp)) { ignorees++; return; }
+      // Numéro vide : centre d'une voie sans adresse numérotée (H-AC4).
+      if (!ecr.voie || (prop.numero && !/^\d+$/.test(prop.numero)) || !prop.voie || !/^\d{5}$/.test(prop.cp)) { ignorees++; return; }
       const c = correction(ecr, prop, v('date_du_choix'));
       base[cleEcriture(c.ecriture)] = c;
     });
@@ -12081,7 +12115,7 @@ function prechargerCartes() {
   }
 
   function libelleCorrection(c) {
-    return c.numero + (c.indice ? ' ' + c.indice : '') + ' ' + c.voie + ', ' + c.cp;
+    return c.numero ? c.numero + (c.indice ? ' ' + c.indice : '') + ' ' + c.voie + ', ' + c.cp : c.voie + ', ' + c.cp + ' (sans numéro)';
   }
 
   function majIntrouvables() {
