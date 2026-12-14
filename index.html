@@ -11,7 +11,7 @@
 <meta name="robots" content="noindex, nofollow">
 <!-- Politique de sécurité de contenu (audit du 16/11/2026, S-01) : seuls les scripts de la page
      (empreintes calculées par generate_dashboard.py) et les fichiers de cartes du site s'exécutent. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-v975OeFltYfyE3wPJxYdUNlEpPooWbU66VJepQXbZ74=' 'sha256-w9LOWAXELYc8e6bhzHBg/04dUzf60EqncLRUObVntS4=' 'sha256-Fs/i7kwRKEQ10dqFeqzZNcIEnlltF5kUR5L3R9RY4Hw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-v975OeFltYfyE3wPJxYdUNlEpPooWbU66VJepQXbZ74=' 'sha256-w9LOWAXELYc8e6bhzHBg/04dUzf60EqncLRUObVntS4=' 'sha256-YvBfcJKI3JDflQq1gePG1gFs7Ud5rpkk1mrrgn+W0wI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
   @font-face {
     font-family: 'Spectral';
@@ -10044,11 +10044,15 @@ function prechargerCartes() {
    * Position de chaque ligne (lot 2) : d'après ses coordonnées ; si elles manquent et qu'une colonne d'adresse est
    * choisie, d'après son adresse (hypothèse H-H validée : les coordonnées priment).
    * @param {Object} o  { colLat, colLon, systeme, adresse: {col, colNumero, colCp, colCommune} | null, index (indexerBan),
-   *                     homonymes: { cléVoie: code postal choisi } }
-   * @returns {{positions: Array<{lon, lat}|{motif}>, ambigues: Object}} ambigues : par voie, {voie, nb, options:[{cp, lon, lat}]}
+   *                     homonymes: { cléVoie: code postal choisi },
+   *                     corrections: { cléÉcriture: {numero, indice, cleVoie, cp} } (choix de l'agent ou base connue, lots C1-C2) }
+   * @returns {{positions: Array<{lon, lat}|{motif}>, ambigues: Object, introuvables: Object}}
+   *          ambigues : par voie, {voie, nb, options:[{cp, lon, lat}]} ;
+   *          introuvables : par écriture, {texte, adresse (lireAdresse), nb, corrigee, perimee}
    */
   function localiser(table, o) {
-    const ambigues = {};
+    const ambigues = {}, introuvables = {};
+    const corrections = o.corrections || {};
     const positions = table.lignes.map(function (l) {
       const p = positionCoord(l.cellules, o.colLat, o.colLon, o.systeme);
       if (p.motif !== 'sans_coordonnees' || !o.adresse || !o.index) return p;
@@ -10057,13 +10061,23 @@ function prechargerCartes() {
         a.colCp >= 0 ? l.cellules[a.colCp] : null, a.colCommune >= 0 ? l.cellules[a.colCommune] : null);
       if (!morceaux) return { motif: 'sans_adresse' };
       const r = chercherAdresse(o.index, morceaux, o.homonymes || {});
+      if (r.motif === 'adresse_introuvable') {
+        const cle = cleEcriture(morceaux);
+        const x = introuvables[cle] || (introuvables[cle] = { texte: texteEcriture(morceaux), adresse: morceaux, nb: 0, corrigee: false, perimee: false });
+        x.nb++;
+        if (corrections[cle]) {
+          const pos = positionCorrection(o.index, corrections[cle]);
+          if (pos) { x.corrigee = true; return pos; }
+          x.perimee = true;   // adresse retenue absente de la BAN actuelle : la ligne reste introuvable
+        }
+      }
       if (r.ambigue) {
         const x = ambigues[r.ambigue.cle] || (ambigues[r.ambigue.cle] = { voie: r.ambigue.voie, nb: 0, options: r.ambigue.options });
         x.nb++;
       }
       return r.motif ? { motif: r.motif } : { lon: r.lon, lat: r.lat };
     });
-    return { positions: positions, ambigues: ambigues };
+    return { positions: positions, ambigues: ambigues, introuvables: introuvables };
   }
 
   /**
@@ -10341,6 +10355,317 @@ function prechargerCartes() {
     return Object.keys(parCp).sort().map(function (c) { return parCp[c]; });
   }
 
+  // -------------------------------------------------------------------
+  // Adresses introuvables : propositions de la BAN (lot C1) et corrections connues (lot C2).
+  // Règles validées par le porteur le 14/12/2026 (Q130, décision 196) : 3 propositions au plus, classées ; aucune si
+  // le nom de voie est trop éloigné ; numéro absent de la BAN : numéros les plus proches du même côté (même parité),
+  // ou de l'autre côté si la voie n'a aucun numéro de ce côté (H-AC3) ;
+  // rien n'est appliqué sans le choix de l'agent. Seuil de ressemblance : hypothèse H-AC2.
+  // -------------------------------------------------------------------
+  const NB_PROPOSITIONS = 3;
+  // H-AC2 : deux noms de voie se ressemblent si, sans leur type (rue, cours…), au plus un caractère sur quatre diffère
+  // (distance d'édition rapportée à la longueur du plus long : ressemblance d'au moins 0,75), ou si chaque mot du
+  // fichier se retrouve dans la voie (0,9, moins 0,05 par mot de la voie en plus). Type de voie différent : × 0,95 ;
+  // voie sans adresse dans le code postal du fichier : × 0,9. Seules les voies presque aussi proches que la meilleure
+  // sont proposées (écart de 0,1 au plus).
+  const SEUIL_RESSEMBLANCE = 0.75;
+  const LONGUEUR_MIN_CORPS = 5;
+  const ECART_MAX_VOIES = 0.1;
+  const TYPES_VOIE = { rue: 1, avenue: 1, boulevard: 1, cours: 1, place: 1, impasse: 1, allee: 1, allees: 1, quai: 1,
+    square: 1, route: 1, chemin: 1, passage: 1, rond: 1, esplanade: 1, parvis: 1, promenade: 1, terrasse: 1, cite: 1,
+    residence: 1, pont: 1, voie: 1, sente: 1, sentier: 1, ruelle: 1, rampe: 1, galerie: 1, mail: 1, villa: 1, lotissement: 1,
+    hameau: 1, port: 1, parc: 1, jardin: 1, cheminement: 1, carrefour: 1 };
+  // Recherche approchée seulement (la recherche exacte garde la règle validée) : titres abrégés au milieu du nom.
+  const TITRES = { dr: 'docteur', doct: 'docteur', pr: 'professeur', prof: 'professeur', gal: 'general', gen: 'general',
+    cdt: 'commandant', cmdt: 'commandant', mal: 'marechal', mar: 'marechal', pdt: 'president', pres: 'president',
+    sent: 'sente', res: 'residence', av: 'avenue', bd: 'boulevard', bld: 'boulevard', crs: 'cours', pl: 'place', imp: 'impasse' };
+  // Compléments d'adresse qui ne font pas partie du nom de voie (« RDC », « APPT 3 », « RS LES PINS »).
+  const COMPLEMENTS_SEULS = { rdc: 1, etage: 1 };
+  const COMPLEMENTS_SUIVIS = { appt: 1, apt: 1, app: 1, bat: 1, batiment: 1, etg: 1, esc: 1, escalier: 1, logement: 1, log: 1 };
+  const COMPLEMENTS_FIN = { rs: 1, residence: 1, resid: 1, chez: 1 };
+  const MOTS_VIDES = { et: 1, sur: 1, en: 1 };
+
+  /** Distance d'édition (Levenshtein) ; arrêt dès que `max` est dépassé (rend max + 1). */
+  function distance(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let prec = [];
+    for (let j = 0; j <= b.length; j++) prec.push(j);
+    for (let i = 1; i <= a.length; i++) {
+      const cour = [i];
+      let mini = i;
+      for (let j = 1; j <= b.length; j++) {
+        const v = Math.min(prec[j] + 1, cour[j - 1] + 1, prec[j - 1] + (a.charCodeAt(i - 1) === b.charCodeAt(j - 1) ? 0 : 1));
+        cour.push(v);
+        if (v < mini) mini = v;
+      }
+      if (mini > max) return max + 1;
+      prec = cour;
+    }
+    return prec[b.length];
+  }
+
+  /** Ressemblance de 0 à 1 (1 = identiques), 0 sous le seuil H-AC2. */
+  function ressemblance(a, b) {
+    if (a === b) return 1;
+    const l = Math.max(a.length, b.length);
+    if (!l) return 0;
+    const max = Math.floor(l * (1 - SEUIL_RESSEMBLANCE));
+    const d = distance(a, b, max);
+    return d > max ? 0 : 1 - d / l;
+  }
+
+  /** Nom de voie sans son type ni article (« cours de l'Yser » → « yser »). */
+  function corps(voieCourte) {
+    const m = voieCourte.split(' ');
+    return TYPES_VOIE[m[0]] && m.length > 1 ? m.slice(1).join(' ') : '';
+  }
+
+  /** Clé d'une écriture du fichier (numéro, indice, voie, code postal normalisés) : la même pour toutes ses lignes. */
+  function cleEcriture(a) {
+    return [a.numero, indiceNormal(a.indice), a.voie, a.cp].join('|');
+  }
+
+  /** Texte lisible d'une écriture du fichier, pour l'écran. */
+  function texteEcriture(a) {
+    return [a.numero, a.indice, a.voie, a.cp].filter(Boolean).join(' ');
+  }
+
+  /** Liste des voies pour la recherche approchée (construite une fois). */
+  function voiesApprochees(index) {
+    if (index.approchees) return index.approchees;
+    index.approchees = [];
+    index.voies.forEach(function (v, cle) {
+      const c = formeCourte(cle);
+      index.approchees.push({ cle: cle, voie: v, court: c, corps: corps(c) });
+    });
+    return index.approchees;
+  }
+
+  /** Adresses d'une voie : [{numero, indice, cp, lon, lat}]. */
+  function adressesVoie(voie) {
+    const l = [];
+    voie.parNumero.forEach(function (p) {
+      p.forEach(function (liste, cle) {
+        const k = cle.split('|');
+        liste.forEach(function (e) { l.push({ numero: k[0], indice: k[1], cp: e.cp, lon: e.lon, lat: e.lat }); });
+      });
+    });
+    return l;
+  }
+
+  /** Nom de voie du fichier nettoyé pour la recherche approchée : compléments retirés, titres abrégés développés. */
+  function nettoyerVoie(voie) {
+    const mots = voie.split(' '), res = [];
+    // Numéro double (« 10/12 rue … », « 10-12 rue … ») : le second numéro n'est pas dans le nom de voie.
+    while (mots.length > 1 && /^\d+$/.test(mots[0])) mots.shift();
+    for (let i = 0; i < mots.length; i++) {
+      const m = mots[i];
+      if (COMPLEMENTS_FIN[m] && res.length) break;
+      if (COMPLEMENTS_SEULS[m]) continue;
+      if (COMPLEMENTS_SUIVIS[m] && res.length) { i++; continue; }
+      res.push(TITRES[m] || m);
+    }
+    return res.join(' ');
+  }
+
+  /** Type et corps d'un nom de voie en forme courte : {type, corps, mots}. */
+  function decouperVoie(court) {
+    const m = court.split(' ');
+    const type = TYPES_VOIE[m[0]] && m.length > 1 ? m[0] : '';
+    const c = type ? m.slice(1).join(' ') : court;
+    return { type: type, corps: c, mots: c.split(' ').filter(function (x) { return x && !MOTS_VIDES[x]; }) };
+  }
+
+  /**
+   * Ressemblance par mots : chaque mot du fichier retrouvé dans la voie (initiale admise : « P » pour « Paul »),
+   * 0,9 moins 0,05 par mot de la voie en plus ; ou chaque mot de la voie retrouvé dans le fichier (prénom en plus :
+   * « Docteur Jean Dupont » pour « Docteur Dupont »), 0,85 moins 0,05 par mot du fichier en plus.
+   */
+  function ressemblanceMots(q, x) {
+    // Sens inverse seulement pour une voie d'au moins deux mots : « Rue Jean » n’est pas « Docteur Jean Dupont ».
+    return Math.max(motsRetrouves(q, x, 0.9), x.length >= 2 ? motsRetrouves(x, q, 0.85) : 0);
+  }
+
+  function motsRetrouves(q, x, depart) {
+    if (!q.length || !x.length) return 0;
+    const pris = x.map(function () { return false; });
+    let long = false;
+    for (const m of q) {
+      let k = -1;
+      for (let j = 0; j < x.length && k < 0; j++) {
+        if (pris[j]) continue;
+        if (x[j] === m || (m.length === 1 && x[j].charAt(0) === m) || (m.length >= 4 && ressemblance(m, x[j]) >= 0.8)) k = j;
+      }
+      if (k < 0) return 0;
+      pris[k] = true;
+      if (m.length >= 4) long = true;
+    }
+    if (!long) return 0;
+    return depart - 0.05 * pris.filter(function (p) { return !p; }).length;
+  }
+
+  /**
+   * Voies proches d'un nom de voie lu dans le fichier : [{cle, voie, score}] du plus proche au moins proche.
+   * Score (H-AC2) : ressemblance du nom sans le type de voie (ou de ses mots), multipliée par 0,95 si le type diffère
+   * et par 0,9 si la voie n'a aucune adresse dans le code postal du fichier.
+   */
+  function voiesProches(index, voieFichier, cp) {
+    // Nom exact (ou forme courte) : la voie est connue, seul le numéro ou l'indice manque dans la BAN.
+    for (const n of variantesVoie(voieFichier)) {
+      const v = index.voies.get(n) || (index.courtes && index.courtes.get(formeCourte(n)));
+      if (v && v.cle.charAt(0) !== '~') return [{ cle: v.cle, voie: v, score: 1 }];
+    }
+    const essais = variantesVoie(nettoyerVoie(voieFichier)).map(function (e) { return decouperVoie(formeCourte(e)); });
+    const res = [];
+    voiesApprochees(index).forEach(function (x) {
+      if (!x.decoupe) x.decoupe = decouperVoie(x.court);
+      const d = x.decoupe;
+      let s = 0;
+      essais.forEach(function (e) {
+        let r = e.corps === d.corps ? 1 : (Math.min(e.corps.length, d.corps.length) >= LONGUEUR_MIN_CORPS ? ressemblance(e.corps, d.corps) : 0);
+        r = Math.max(r, ressemblanceMots(e.mots, d.mots));
+        // Type de voie absent ou collé au nom (« RUEDESLILAS ») : nom complet comparé.
+        if (!e.type) r = Math.max(r, ressemblance(e.corps, x.court));
+        if (e.type && d.type && e.type !== d.type) r *= 0.95;
+        s = Math.max(s, r);
+      });
+      if (s < SEUIL_RESSEMBLANCE) return;
+      // Le code postal classe les voies, il n'en écarte aucune (code postal du fichier parfois faux).
+      if (cp && x.cps === undefined) x.cps = codesPostaux(x.voie);
+      if (cp && x.cps.indexOf(cp) < 0) s *= 0.9;
+      res.push({ cle: x.cle, voie: x.voie, score: s });
+    });
+    res.sort(function (a, b) { return b.score - a.score || a.cle.localeCompare(b.cle); });
+    // Seules les voies presque aussi proches que la meilleure sont gardées (écart de ressemblance de 0,1 au plus, H-AC2).
+    return res.filter(function (x) { return x.score >= res[0].score - ECART_MAX_VOIES; }).slice(0, 10);
+  }
+
+  function codesPostaux(voie) {
+    const c = [];
+    adressesVoie(voie).forEach(function (e) { if (c.indexOf(e.cp) < 0) c.push(e.cp); });
+    return c;
+  }
+
+  /** Numéro affichable : « 25 bis ». */
+  function libelleNumero(numero, indice) { return numero + (indice ? ' ' + indice : ''); }
+
+  /**
+   * Propositions de la BAN pour une adresse introuvable (lot C1) : 3 au plus, de la plus probable à la moins probable.
+   * @param {Object} a  lireAdresse()
+   * @returns {{propositions: Array<{numero, indice, voie, cleVoie, cp, lon, lat, libelle, raison}>, sansNumero: boolean}}
+   */
+  function proposerAdresses(index, a) {
+    if (!a || !a.voie) return { propositions: [], sansNumero: !a || !a.numero };
+    if (!a.numero) return { propositions: [], sansNumero: true };
+    const n = Number(a.numero);
+    const candidats = [];
+    // Comme chercherAdresse : un mot après le numéro peut être l'indice (« 12 B ») ou le début de la voie (« 9 cours … »).
+    const lectures = [];
+    // Un mot de plus d'une lettre n'est un indice que s'il s'écrit bis, ter ou quater.
+    if (!a.indice || a.indice.length === 1 || /^(bis|ter|quater)$/.test(a.indice)) lectures.push({ indice: indiceNormal(a.indice), voie: a.voie });
+    if (a.indice && a.voie) lectures.push({ indice: '', voie: a.indice + ' ' + a.voie });
+    lectures.forEach(function (lec) {
+    const ind = lec.indice;
+    voiesProches(index, lec.voie, a.cp).forEach(function (v) {
+      let adresses = adressesVoie(v.voie);
+      if (a.cp && adresses.some(function (e) { return e.cp === a.cp; })) adresses = adresses.filter(function (e) { return e.cp === a.cp; });
+      const ajouter = function (e, rang, raison) {
+        candidats.push({ e: e, v: v, rang: rang, raison: raison, ecart: Math.abs(Number(e.numero) - n) });
+      };
+      const memeNumero = adresses.filter(function (e) { return e.numero === a.numero; });
+      const exact = memeNumero.filter(function (e) { return e.indice === ind; });
+      const nomCorrige = v.score < 1;
+      if (exact.length) {
+        exact.forEach(function (e) { ajouter(e, 0, 'nom de voie corrigé'); });
+      } else if (memeNumero.length) {
+        memeNumero.sort(function (x, y) { return (x.indice === '' ? 0 : 1) - (y.indice === '' ? 0 : 1) || x.indice.localeCompare(y.indice); })
+          .forEach(function (e) { ajouter(e, 1, (nomCorrige ? 'nom de voie corrigé, ' : '') + (ind ? 'indice « ' + ind + ' » absent de la BAN' : 'numéro sans indice absent de la BAN')); });
+      } else {
+        // Numéro absent de la BAN : les plus proches du même côté de la voie (même parité), sans indice d'abord.
+        const cote = adresses.filter(function (e) { return Number(e.numero) % 2 === n % 2; })
+          .sort(function (x, y) { return Math.abs(Number(x.numero) - n) - Math.abs(Number(y.numero) - n) || Number(x.numero) - Number(y.numero) ||
+            (x.indice === '' ? 0 : 1) - (y.indice === '' ? 0 : 1); });
+        cote.slice(0, NB_PROPOSITIONS).forEach(function (e) { ajouter(e, 2, (nomCorrige ? 'nom de voie corrigé, ' : '') + 'numéro ' + a.numero + ' absent de la BAN'); });
+        // H-AC3 (validée le 14/12/2026) : voie numérotée d'un seul côté dans la BAN : numéros les plus proches de l'autre côté.
+        if (!cote.length) {
+          adresses.slice().sort(function (x, y) { return Math.abs(Number(x.numero) - n) - Math.abs(Number(y.numero) - n) || Number(x.numero) - Number(y.numero) ||
+            (x.indice === '' ? 0 : 1) - (y.indice === '' ? 0 : 1); })
+            .slice(0, NB_PROPOSITIONS).forEach(function (e) {
+              ajouter(e, 3, (nomCorrige ? 'nom de voie corrigé, ' : '') + 'numéro ' + a.numero + ' absent de la BAN, autre côté de la voie');
+            });
+        }
+      }
+    });
+    });
+    candidats.sort(function (x, y) { return y.v.score - x.v.score || x.rang - y.rang || x.ecart - y.ecart; });
+    const vus = {}, propositions = [];
+    candidats.forEach(function (c) {
+      const id = [c.e.numero, c.e.indice, c.v.cle, c.e.cp].join('|');
+      if (vus[id] || propositions.length >= NB_PROPOSITIONS) return;
+      vus[id] = 1;
+      propositions.push({ numero: c.e.numero, indice: c.e.indice, voie: c.v.voie.nom, cleVoie: c.v.cle, cp: c.e.cp,
+        lon: c.e.lon, lat: c.e.lat, libelle: libelleNumero(c.e.numero, c.e.indice) + ' ' + c.v.voie.nom + ', ' + c.e.cp, raison: c.raison });
+    });
+    return { propositions: propositions, sansNumero: false };
+  }
+
+  /** Position d'une correction (adresse de la BAN : numéro, indice, clé de voie, code postal) ; null si elle n'existe plus. */
+  function positionCorrection(index, c) {
+    const v = index.voies.get(c.cleVoie);
+    if (!v) return null;
+    let trouve = null;
+    v.parNumero.forEach(function (p) {
+      (p.get(c.numero + '|' + indiceNormal(c.indice)) || []).forEach(function (e) { if (!trouve && e.cp === c.cp) trouve = e; });
+    });
+    return trouve ? { lon: trouve.lon, lat: trouve.lat } : null;
+  }
+
+  // Base de connaissance des corrections (lot C2, décision 196) : « écriture du fichier → adresse de la BAN retenue ».
+  // Fichier CSV gardé par le service (dossier Teams), jamais publié ; aucune autre colonne du fichier importé.
+  const COLONNES_BASE = ['ecriture_numero', 'ecriture_indice', 'ecriture_voie', 'ecriture_code_postal',
+    'ban_numero', 'ban_indice', 'ban_voie', 'ban_code_postal', 'date_du_choix'];
+
+  /** Correction à garder pour une écriture : {ecriture: lireAdresse, numero, indice, voie, cleVoie, cp, date}. */
+  function correction(ecriture, proposition, date) {
+    return { ecriture: { numero: ecriture.numero, indice: indiceNormal(ecriture.indice), voie: ecriture.voie, cp: ecriture.cp },
+      numero: proposition.numero, indice: proposition.indice, voie: proposition.voie, cleVoie: normaliser(proposition.voie),
+      cp: proposition.cp, date: date };
+  }
+
+  /** Texte CSV de la base (une ligne par écriture, triée). */
+  function texteBaseCorrections(base) {
+    const lignes = [COLONNES_BASE];
+    Object.keys(base).sort().forEach(function (k) {
+      const c = base[k];
+      lignes.push([c.ecriture.numero, c.ecriture.indice, c.ecriture.voie, c.ecriture.cp, c.numero, c.indice, c.voie, c.cp, c.date]);
+    });
+    return texteCsv(lignes, ';');
+  }
+
+  /**
+   * Lit un fichier de corrections (CreateurCarte.lireCsv). Colonnes attendues : COLONNES_BASE.
+   * @returns {{base: Object, nbLignes: number, nbIgnorees: number}} ou lève une erreur au message clair
+   */
+  function lireBaseCorrections(table) {
+    const cles = table.colonnes.map(function (c) { return String(c).trim().toLowerCase(); });
+    const manque = COLONNES_BASE.filter(function (c) { return c !== 'date_du_choix' && cles.indexOf(c) < 0; });
+    if (manque.length) throw new Error('Ce n’est pas un fichier de corrections d’adresses (colonnes manquantes : ' + manque.join(', ') + ').');
+    const i = {};
+    COLONNES_BASE.forEach(function (c) { i[c] = cles.indexOf(c); });
+    const base = {};
+    let ignorees = 0;
+    table.lignes.forEach(function (l) {
+      const v = function (c) { return i[c] < 0 ? '' : String(l.cellules[i[c]] == null ? '' : l.cellules[i[c]]).trim(); };
+      const ecr = { numero: normaliser(v('ecriture_numero')), indice: normaliser(v('ecriture_indice')),
+        voie: normaliser(v('ecriture_voie')), cp: normaliser(v('ecriture_code_postal')).replace(/\s/g, '') };
+      const prop = { numero: normaliser(v('ban_numero')), indice: normaliser(v('ban_indice')), voie: v('ban_voie'), cp: v('ban_code_postal') };
+      if (!ecr.voie || !/^\d+$/.test(prop.numero) || !prop.voie || !/^\d{5}$/.test(prop.cp)) { ignorees++; return; }
+      const c = correction(ecr, prop, v('date_du_choix'));
+      base[cleEcriture(c.ecriture)] = c;
+    });
+    return { base: base, nbLignes: table.lignes.length, nbIgnorees: ignorees };
+  }
+
   // Colonnes d'adresse reconnues par leur nom (même principe que H-A), modifiables à l'écran.
   // Pluriels acceptés (« Adresses », « Villes »…) : retour du porteur du 14/12/2026 (décision 194).
   const NOMS_ADRESSE = ['adresse', 'adresses', 'adresse_complete', 'adressecomplete', 'adresse_postale', 'adressepostale',
@@ -10475,6 +10800,14 @@ function prechargerCartes() {
     indexerBan: indexerBan,
     lireAdresse: lireAdresse,
     chercherAdresse: chercherAdresse,
+    proposerAdresses: proposerAdresses,
+    positionCorrection: positionCorrection,
+    cleEcriture: cleEcriture,
+    correction: correction,
+    texteBaseCorrections: texteBaseCorrections,
+    lireBaseCorrections: lireBaseCorrections,
+    COLONNES_BASE: COLONNES_BASE,
+    ressemblance: ressemblance,
     proposerColonnesAdresse: proposerColonnesAdresse,
     TAILLE_MAX_OCTETS: TAILLE_MAX_OCTETS,
     dansGeometrie: dansGeometrie,
@@ -11451,7 +11784,12 @@ function prechargerCartes() {
   // origine : octets du classeur Excel importé (gardés dans le navigateur, pour le fichier enrichi qui garde sa mise en forme).
   // positions : position de chaque ligne (coordonnées ou adresse) ; homonymes : voie choisie par l'agent (H-G).
   const etat = { zonages: null, ville: null, table: null, nomFichier: '', systeme: 'degres', rang: null, resultat: null, origine: null,
-    positions: null, homonymes: {}, ambigues: {}, indexBan: null };
+    positions: null, homonymes: {}, ambigues: {}, indexBan: null,
+    // Adresses introuvables (lots C1-C2, décision 196) : base = corrections connues (fichier du service + navigateur) ;
+    // choix = décisions de l'agent pour ce fichier ({clé: correction} ou 'ecarter') ; propositions : cache par écriture.
+    base: {}, choix: {}, propositions: {}, introuvables: {} };
+  const CLE_STOCKAGE = 'abs-analyse-carto-corrections-adresses';
+  const NB_ECRITURES_MAX = 200;
 
   function $(id) { return document.getElementById(id); }
   function pluriel(n, mot) { return n + ' ' + mot + (n > 1 ? 's' : ''); }
@@ -11499,8 +11837,17 @@ function prechargerCartes() {
       '<label for="ac-col-numero">Colonne du numéro (facultatif)</label><select id="ac-col-numero"></select>' +
       '<label for="ac-col-cp">Colonne du code postal (facultatif)</label><select id="ac-col-cp"></select>' +
       '<label for="ac-col-commune">Colonne de la commune (facultatif)</label><select id="ac-col-commune"></select>' +
+      // Base de connaissance des corrections (lot C2, décision 196).
+      '<label for="ac-base">Fichier de corrections d’adresses de votre service (facultatif, CSV)</label>' +
+      '<input type="file" id="ac-base" accept=".csv,text/csv" aria-describedby="ac-base-aide ac-base-err">' +
+      '<p class="cc-aide" id="ac-base-aide">Ce fichier garde les corrections déjà choisies : « adresse mal écrite → adresse de la BAN ». ' +
+      'Il ne contient aucune autre colonne de vos fichiers. Rangez-le dans le dossier Teams de votre service, jamais sur un site public. ' +
+      'Les corrections sont aussi gardées dans ce navigateur, sur ce poste.</p>' +
+      '<p class="cc-erreur" id="ac-base-err" role="alert"></p>' +
+      '<p class="cc-case"><input type="checkbox" id="ac-appliquer" checked> <label for="ac-appliquer">Appliquer les corrections déjà connues</label></p>' +
       '</fieldset>' +
       '<div id="ac-homonymes"></div>' +
+      '<div id="ac-introuvables"></div>' +
       '</div>' +
       '<div id="ac-rapport" class="cc-rapport" aria-live="polite"></div></fieldset>' +
       '<div class="cc-actions"><button type="submit" class="cc-bouton cc-principal" id="ac-analyser">Analyser</button>' +
@@ -11517,6 +11864,9 @@ function prechargerCartes() {
     if ($('ac-dialog')) return;
     document.body.insertAdjacentHTML('beforeend', htmlDialogue());
     $('ac-fichier').addEventListener('change', lireFichier);
+    $('ac-base').addEventListener('change', lireBase);
+    $('ac-appliquer').addEventListener('change', function () { majRapport('ac-appliquer'); });
+    etat.base = baseNavigateur();
     $('ac-feuille').addEventListener('change', function () { relireClasseur({ feuille: Number($('ac-feuille').value) }); });
     $('ac-entete').addEventListener('change', function () {
       relireClasseur({ feuille: Number($('ac-feuille').value), ligneEntete: Number($('ac-entete').value) });
@@ -11532,6 +11882,7 @@ function prechargerCartes() {
   function lireFichier() {
     const f = $('ac-fichier').files[0];
     etat.table = null; etat.rang = null; etat.origine = null; etat.positions = null; etat.homonymes = {}; etat.ambigues = {};
+    etat.choix = {}; etat.propositions = {}; etat.introuvables = {};
     erreurChamp('ac-fichier', '');
     $('ac-colonnes').hidden = true;
     $('ac-structure').hidden = true;
@@ -11692,6 +12043,129 @@ function prechargerCartes() {
     });
   }
 
+  // ------------------------------------------------------------------
+  // Adresses introuvables : propositions de la BAN (lot C1) et base de corrections (lot C2), décision 196.
+  // Rien n'est appliqué sans le choix de l'agent, sauf les corrections déjà connues si la case est cochée.
+  // ------------------------------------------------------------------
+  function baseNavigateur() {
+    try { return JSON.parse(window.localStorage.getItem(CLE_STOCKAGE) || '{}') || {}; } catch (e) { return {}; }
+  }
+
+  function garderBase() {
+    try { window.localStorage.setItem(CLE_STOCKAGE, JSON.stringify(etat.base)); } catch (e) { /* stockage refusé : le fichier reste possible */ }
+  }
+
+  /** Corrections appliquées : choix de l'agent d'abord, puis base connue si la case est cochée. */
+  function correctionsEffectives() {
+    const c = {};
+    if ($('ac-appliquer').checked) Object.keys(etat.base).forEach(function (k) { c[k] = etat.base[k]; });
+    Object.keys(etat.choix).forEach(function (k) { if (etat.choix[k] === 'ecarter') delete c[k]; else c[k] = etat.choix[k]; });
+    return c;
+  }
+
+  function lireBase() {
+    const f = $('ac-base').files[0];
+    erreurChamp('ac-base', '');
+    if (!f) return;
+    if (!/\.csv$/i.test(f.name)) { erreurChamp('ac-base', 'Le fichier de corrections est un fichier CSV.'); return; }
+    f.arrayBuffer().then(function (octets) {
+      const r = AC.lireBaseCorrections(CC.lireCsv(CC.decoderTexte(octets)));
+      Object.keys(r.base).forEach(function (k) { etat.base[k] = r.base[k]; });
+      garderBase();
+      erreurChamp('ac-base', '');
+      $('ac-base-aide').setAttribute('data-lu', '1');
+      etat.messageBase = pluriel(Object.keys(r.base).length, 'correction') + ' lue' + (Object.keys(r.base).length > 1 ? 's' : '') +
+        (r.nbIgnorees ? ' ; ' + pluriel(r.nbIgnorees, 'ligne') + ' incomplète' + (r.nbIgnorees > 1 ? 's' : '') + ' ignorée' + (r.nbIgnorees > 1 ? 's' : '') : '') + '.';
+      majRapport();
+    }).catch(function (e) { erreurChamp('ac-base', 'Lecture impossible : ' + e.message); });
+  }
+
+  function libelleCorrection(c) {
+    return c.numero + (c.indice ? ' ' + c.indice : '') + ' ' + c.voie + ', ' + c.cp;
+  }
+
+  function majIntrouvables() {
+    const zone = $('ac-introuvables');
+    const cles = Object.keys(etat.introuvables).sort(function (a, b) {
+      return etat.introuvables[b].nb - etat.introuvables[a].nb || a.localeCompare(b);
+    });
+    if (!cles.length) { zone.innerHTML = etat.messageBase ? '<p class="cc-aide" role="status">' + esc(etat.messageBase) + '</p>' : ''; return; }
+    const effectives = correctionsEffectives();
+    const quartiers = AC.indexer(zonage('quartier').zones);
+    const nomQuartier = function (lon, lat) {
+      const q = AC.trouverZone(lon, lat, quartiers).code;
+      return q ? ' (quartier ' + zonage('quartier').zones[q].nom + ')' : '';
+    };
+    let nbCorrigees = 0, nbLignes = 0;
+    cles.forEach(function (k) { nbLignes += etat.introuvables[k].nb; if (etat.introuvables[k].corrigee) nbCorrigees += etat.introuvables[k].nb; });
+    const affichees = cles.slice(0, NB_ECRITURES_MAX);
+    let h = '<fieldset class="ac-introuvables"><legend>Adresses non trouvées dans la BAN (' + pluriel(cles.length, 'adresse') + ', ' +
+      pluriel(nbLignes, 'ligne') + ')</legend>' +
+      (etat.messageBase ? '<p class="cc-aide" role="status">' + esc(etat.messageBase) + '</p>' : '') +
+      '<p class="cc-aide">Pour chaque adresse, choisissez l’adresse de la BAN qui convient, ou écartez ses lignes. ' +
+      'Les propositions sont classées de la plus probable à la moins probable. Votre choix est gardé pour les prochains fichiers ; ' +
+      'choisir « Écarter » retire une correction déjà connue. Lignes corrigées : ' + nbCorrigees + '.</p>';
+    h += affichees.map(function (k, i) {
+      const x = etat.introuvables[k], id = 'ac-intr-' + i;
+      if (!etat.propositions[k]) etat.propositions[k] = AC.proposerAdresses(etat.indexBan, x.adresse);
+      const p = etat.propositions[k];
+      const actuelle = effectives[k];
+      const connue = !etat.choix[k] && actuelle ? actuelle : null;
+      const opts = [];
+      let dejaListee = false;
+      p.propositions.forEach(function (o, j) {
+        const memeQueActuelle = actuelle && actuelle.cleVoie === o.cleVoie && actuelle.numero === o.numero && actuelle.indice === o.indice && actuelle.cp === o.cp;
+        if (memeQueActuelle) dejaListee = true;
+        opts.push('<option value="p' + j + '"' + (memeQueActuelle ? ' selected' : '') + '>' + esc(o.libelle + nomQuartier(o.lon, o.lat)) +
+          ' : ' + esc(o.raison) + (memeQueActuelle && connue ? ' (correction connue)' : '') + '</option>');
+      });
+      if (actuelle && !dejaListee) {
+        const pos = AC.positionCorrection(etat.indexBan, actuelle);
+        opts.unshift('<option value="k" selected>' + esc(libelleCorrection(actuelle) + (pos ? nomQuartier(pos.lon, pos.lat) : '')) +
+          (connue ? ' (correction connue)' : '') + (x.perimee ? ' : adresse absente de la BAN actuelle' : '') + '</option>');
+      }
+      const etiquette = '« ' + esc(x.texte) + ' » : ' + pluriel(x.nb, 'ligne');
+      if (!opts.length) {
+        return '<p class="ac-intr-sans">' + etiquette + ' : ' + (p.sansNumero ? 'pas de numéro dans le fichier, ' : '') +
+          'aucune adresse proche dans la BAN ; ' + (x.nb > 1 ? 'lignes écartées' : 'ligne écartée') + '.</p>';
+      }
+      return '<label for="' + id + '">' + etiquette + '</label><select id="' + id + '" class="ac-intr" data-cle="' + esc(k) + '">' +
+        '<option value=""' + (actuelle ? '' : ' selected') + '>Écarter ' + (x.nb > 1 ? 'ces lignes' : 'cette ligne') + '</option>' + opts.join('') + '</select>';
+    }).join('');
+    if (cles.length > affichees.length) {
+      h += '<p class="cc-aide">Seules les ' + NB_ECRITURES_MAX + ' adresses les plus fréquentes sont listées ; corrigez-les, puis rechargez le fichier pour voir les suivantes.</p>';
+    }
+    const nbBase = Object.keys(etat.base).length;
+    h += '<p><button type="button" class="cc-bouton" id="ac-base-telecharger"' + (nbBase ? '' : ' disabled') + '>Télécharger le fichier de corrections (' +
+      pluriel(nbBase, 'correction') + ')</button> <button type="button" class="cc-bouton" id="ac-base-oublier"' + (nbBase ? '' : ' disabled') +
+      '>Oublier les corrections gardées dans ce navigateur</button></p></fieldset>';
+    zone.innerHTML = h;
+    Array.prototype.forEach.call(zone.querySelectorAll('select.ac-intr'), function (s) {
+      s.addEventListener('change', function () {
+        const k = s.getAttribute('data-cle'), x = etat.introuvables[k];
+        if (!s.value) {
+          etat.choix[k] = 'ecarter';
+          delete etat.base[k];
+        } else if (s.value.charAt(0) === 'p') {
+          const c = AC.correction(x.adresse, etat.propositions[k].propositions[Number(s.value.slice(1))], new Date().toISOString().slice(0, 10));
+          etat.choix[k] = c;
+          etat.base[k] = c;
+        }
+        garderBase();
+        majRapport(s.id);
+      });
+    });
+    $('ac-base-telecharger').addEventListener('click', function () {
+      telecharger(AC.texteBaseCorrections(etat.base), 'corrections-adresses.csv', 'text/csv;charset=utf-8');
+    });
+    $('ac-base-oublier').addEventListener('click', function () {
+      etat.base = {};
+      etat.messageBase = 'Corrections oubliées dans ce navigateur. Votre fichier de corrections, s’il existe, n’est pas modifié.';
+      try { window.localStorage.removeItem(CLE_STOCKAGE); } catch (e) { /* rien à oublier */ }
+      majRapport('ac-appliquer');
+    });
+  }
+
   // Bilan de la boîte de dialogue : rangement par quartier (les quartiers couvrent toute la ville).
   function majRapport(focus) {
     const zone = $('ac-rapport');
@@ -11700,12 +12174,12 @@ function prechargerCartes() {
     const coord = lat >= 0 && lon >= 0;
     etat.rang = null;
     if (!coord && !adresse) {
-      $('ac-homonymes').innerHTML = '';
+      $('ac-homonymes').innerHTML = ''; $('ac-introuvables').innerHTML = '';
       zone.innerHTML = '<p class="cc-erreur">Choisissez les colonnes des coordonnées (latitude et longitude), ou celle de l’adresse.</p>';
       return;
     }
     if (coord && lat === lon) {
-      $('ac-homonymes').innerHTML = '';
+      $('ac-homonymes').innerHTML = ''; $('ac-introuvables').innerHTML = '';
       zone.innerHTML = '<p class="cc-erreur">Choisissez deux colonnes différentes pour la latitude et la longitude.</p>';
       return;
     }
@@ -11715,13 +12189,15 @@ function prechargerCartes() {
       ($('ac-systeme').value === 'auto' ? 'Reconnu : ' : 'Choisi : ') +
       (etat.systeme === 'lambert93' ? 'Lambert 93 (mètres), converti en degrés pour placer chaque ligne.' : 'degrés (latitude, longitude).');
     const l = AC.localiser(etat.table, { colLat: coord ? lat : -1, colLon: coord ? lon : -1, systeme: etat.systeme,
-      adresse: adresse, index: etat.indexBan, homonymes: etat.homonymes });
+      adresse: adresse, index: etat.indexBan, homonymes: etat.homonymes, corrections: correctionsEffectives() });
     etat.positions = l.positions;
+    etat.introuvables = adresse ? l.introuvables : {};
     // Les voies ambiguës restent listées une fois rattachées : l'agent peut revenir sur son choix.
     Object.keys(l.ambigues).forEach(function (c) { etat.ambigues[c] = l.ambigues[c]; });
     Object.keys(etat.ambigues).forEach(function (c) { if (!l.ambigues[c] && !etat.homonymes[c]) delete etat.ambigues[c]; });
     if (!adresse) etat.ambigues = {};
     majHomonymes();
+    majIntrouvables();
     if (typeof focus === 'string' && $(focus)) $(focus).focus();
     etat.rang = AC.rangerPositions(etat.table, etat.positions, zonage('quartier'), etat.ville);
     let h = (etat.table.feuille ? '<p class="cc-aide">Feuille lue : « ' + esc(etat.table.feuille) + ' », titres des colonnes en ligne ' + etat.table.ligneEntete + '.</p>' : '') +
