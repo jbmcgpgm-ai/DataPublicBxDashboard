@@ -11,7 +11,7 @@
 <meta name="robots" content="noindex, nofollow">
 <!-- Politique de sécurité de contenu (audit du 16/11/2026, S-01) : seuls les scripts de la page
      (empreintes calculées par generate_dashboard.py) et les fichiers de cartes du site s'exécutent. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-zEskXWCT7x84Xp4inIrxlnsIvcATAFWGs3eNamdnZTU=' 'sha256-0RfsGwo3nGWLhqv8ySRh0actpjPqxR8IW7MSsfWer68=' 'sha256-GDFRket2vSg0ohhmhD394Mk51VyqyNZTYABE4e2ZTrI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-ezvwpCMhXKSh+EBN6kTYiMqKGULZY0+xMYUopQpnIDI=' 'sha256-0RfsGwo3nGWLhqv8ySRh0actpjPqxR8IW7MSsfWer68=' 'sha256-qcZMQ/+bMUPjrmQhIfZMp34bo1HI72mLoPSoZq7AJIg='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
   @font-face {
     font-family: 'Spectral';
@@ -1386,6 +1386,17 @@
   .ac-repartition h3 { font-size: 16px; margin: 0 0 8px; }
   .ac-repartition svg { display: block; margin: 0 auto 10px; max-width: 100%; height: auto; }
   .ac-legende-ref { font-size: 13px; }
+  /* Population de référence (dénominateur), 15/12/2026. */
+  .ac-denom { margin-top: 10px; }
+  .ac-tranches { margin: 8px 0 0; }
+  .ac-tranches-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 12px; }
+  .ac-saisie { max-height: 260px; overflow: auto; margin: 8px 0; border: 1px solid #ded9d0; border-radius: 6px; }
+  .ac-saisie table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .ac-saisie th, .ac-saisie td { padding: 3px 6px; text-align: left; border-bottom: 1px solid #eee8de; font-weight: normal; }
+  .ac-saisie thead th { font-weight: 700; position: sticky; top: 0; background: #ffffff; }
+  .ac-saisie input { width: 9em; }
+  .ac-saisie input[aria-invalid="true"] { border-color: #a50021; outline: 2px solid #a50021; }
+  .ac-denom textarea { width: 100%; box-sizing: border-box; font-family: inherit; }
   .ac-ref-trait { display: inline-block; width: 22px; border-top: 2px dashed #241A1D; }
   .ac-parts { list-style: none; margin: 0; padding: 0; }
   .ac-parts li { margin: 3px 0; display: flex; align-items: center; gap: 8px; }
@@ -1526,7 +1537,7 @@ const DATA = {"entites_villes":["Bordeaux (commune)","Bordeaux Métropole (EPCI)
 // de fichiers contiennent une empreinte du contenu : le navigateur les garde
 // en cache et ne retelecharge que ce qui a change d'un build a l'autre.
 const CARTE_DATA = { base: null, overlays: null, quartiers_vie: null, ban: null, pyramide: null, energies: null, cartes: [{"id":"population","label":"Population et ménages"},{"id":"pauvrete","label":"Pauvreté et niveau de vie"},{"id":"emploi","label":"Emploi et formation"},{"id":"logement","label":"Logement"},{"id":"energies","label":"Énergies"},{"id":"dvf","label":"Marché immobilier (DVF)"},{"id":"sirene","label":"Tissu économique (Sirene)"},{"id":"chaleur","label":"Chaleur et vulnérabilité"},{"id":"urbain","label":"Vie urbaine et sécurité"},{"id":"culture","label":"Culture et patrimoine"},{"id":"sante","label":"Santé"},{"id":"estimations","label":"Estimations du projet"}] };
-const CARTE_FICHIERS = {"cartes":{"population":"cartes/carte_population.b6b73a8af4.js","pauvrete":"cartes/carte_pauvrete.a89e5f21a1.js","emploi":"cartes/carte_emploi.6b96473922.js","logement":"cartes/carte_logement.a780f88fb3.js","energies":"cartes/carte_energies.0cd3308cd8.js","dvf":"cartes/carte_dvf.473f97361f.js","sirene":"cartes/carte_sirene.07f98587a0.js","chaleur":"cartes/carte_chaleur.6589efc129.js","urbain":"cartes/carte_urbain.22cef5e201.js","culture":"cartes/carte_culture.f3e49bf923.js","sante":"cartes/carte_sante.e6bc7bbc27.js","estimations":"cartes/carte_estimations.fffe64ed27.js"},"base":"cartes/carte_base.15a6bc6650.js","overlays":"cartes/carte_overlays.3813e7b2ed.js","quartiers_vie":"cartes/carte_quartiers_vie.634ec85bcb.js","ban":"cartes/ban_bordeaux.5cc9a33cc1.js","population_zones":"cartes/population_zones.b2cb07401c.js","pyramide":"cartes/pyramide_ages.87e7973af9.js","energies":"cartes/energies_donnees.b644bb97bf.js"};
+const CARTE_FICHIERS = {"cartes":{"population":"cartes/carte_population.b6b73a8af4.js","pauvrete":"cartes/carte_pauvrete.a89e5f21a1.js","emploi":"cartes/carte_emploi.6b96473922.js","logement":"cartes/carte_logement.a780f88fb3.js","energies":"cartes/carte_energies.0cd3308cd8.js","dvf":"cartes/carte_dvf.473f97361f.js","sirene":"cartes/carte_sirene.07f98587a0.js","chaleur":"cartes/carte_chaleur.6589efc129.js","urbain":"cartes/carte_urbain.22cef5e201.js","culture":"cartes/carte_culture.f3e49bf923.js","sante":"cartes/carte_sante.e6bc7bbc27.js","estimations":"cartes/carte_estimations.fffe64ed27.js"},"base":"cartes/carte_base.15a6bc6650.js","overlays":"cartes/carte_overlays.3813e7b2ed.js","quartiers_vie":"cartes/carte_quartiers_vie.634ec85bcb.js","ban":"cartes/ban_bordeaux.5cc9a33cc1.js","population_zones":"cartes/population_zones.9ba8c09d5d.js","pyramide":"cartes/pyramide_ages.87e7973af9.js","energies":"cartes/energies_donnees.b644bb97bf.js"};
 
 // Quartiers de vie (décision 157, puis 168 du 09/12/2026 : open data, dans les deux versions du site) : leur calque
 // est ajouté aux surcouches dès que les deux fichiers sont arrivés, dans n'importe quel ordre.
@@ -10230,23 +10241,128 @@ function prechargerCartes() {
    * @param irisZones  zones IRIS du site (propriété quartier) : pour la somme des quartiers
    * @returns {{zones: {code: {pop, estimee}|null}, bordeaux: number|null, millesime: string}}
    */
-  function populationsZonage(zonage, pop, irisZones) {
-    const zones = {};
-    if (!pop) {
-      Object.keys(zonage.zones).forEach(function (c) { zones[c] = null; });
-      return { zones: zones, bordeaux: null, millesime: '' };
-    }
+  /** Famille de tranches d'âge d'un zonage (choix du porteur du 15/12/2026) : 'iris' (IRIS, quartiers), 'qpv', ou null. */
+  function familleAges(zonage) {
     const base = zonage.partition || zonage.id;
+    return base === 'iris' || base === 'quartier' ? 'iris' : base === 'qpv' ? 'qpv' : null;
+  }
+
+  /**
+   * Valeurs collées depuis Excel pour le dénominateur saisi (choix du porteur du 15/12/2026) : une ligne par zone,
+   * deux colonnes séparées par une tabulation (copie d'Excel) ou un point-virgule : code ou nom de la zone, valeur.
+   * « 1 234,5 » et « 1234.5 » sont lus. Une première ligne sans nombre (en-tête) est ignorée sans être signalée.
+   * @returns {{valeurs: {code: nombre}, ignorees: [{ligne, texte, raison}]}}
+   */
+  function lireCollage(texte, zones) {
+    const parNom = {};
+    Object.keys(zones).forEach(function (c) { parNom[normaliser(zones[c].nom)] = c; parNom[normaliser(c)] = c; });
+    const nombre = function (brut) {
+      let s = String(brut).trim().replace(/[\s\u00a0\u202f]/g, '');
+      if (!s || (s.indexOf(',') >= 0 && s.indexOf('.') >= 0)) return NaN;
+      s = s.replace(',', '.');
+      return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : NaN;
+    };
+    const valeurs = {}, ignorees = [];
+    String(texte || '').split(/\r?\n/).forEach(function (l, i) {
+      if (!l.trim()) return;
+      const cols = l.indexOf('\t') >= 0 ? l.split('\t') : l.split(';');
+      const v = cols.length >= 2 ? nombre(cols[cols.length - 1]) : NaN;
+      if (isNaN(v)) {
+        if (i === 0) return;   // en-tête
+        ignorees.push({ ligne: i + 1, texte: l.trim().slice(0, 60), raison: 'valeur illisible' });
+        return;
+      }
+      const code = parNom[normaliser(cols.slice(0, cols.length - 1).join(' '))];
+      if (!code) { ignorees.push({ ligne: i + 1, texte: l.trim().slice(0, 60), raison: 'zone inconnue' }); return; }
+      valeurs[code] = v;
+    });
+    return { valeurs: valeurs, ignorees: ignorees };
+  }
+
+  /** Bornes d'une tranche d'après son identifiant : « 0002 » → [0, 2], « 80P » → [80, null]. */
+  function bornesTranche(id) {
+    const m = /^(\d\d)(\d\d|P)$/.exec(id);
+    return m ? [Number(m[1]), m[2] === 'P' ? null : Number(m[2])] : null;
+  }
+
+  /** Libellé de tranches cochées, les tranches qui se suivent réunies : [0002, 0305, 80P] → « 0 à 5 ans, 80 ans ou plus ». */
+  function libelleTranches(ids, ordre) {
+    const choisies = ordre.filter(function (id) { return ids.indexOf(id) >= 0; });
+    const groupes = [];
+    choisies.forEach(function (id) {
+      const b = bornesTranche(id), g = groupes[groupes.length - 1];
+      if (g && g[1] !== null && b[0] === g[1] + 1) g[1] = b[1]; else groupes.push([b[0], b[1]]);
+    });
+    return groupes.map(function (g) { return g[1] === null ? g[0] + ' ans ou plus' : g[0] + ' à ' + g[1] + ' ans'; }).join(', ');
+  }
+
+  /**
+   * Population des zones d'un zonage, pour le « pourcentage » et la mesure « Population de la zone » (15/12/2026).
+   * pop : fichier population_zones du site ; irisZones : zones IRIS (leur quartier) ;
+   * denom (dénominateur, choix du porteur du 15/12/2026) : {type: 'totale' | 'ages' | 'saisie', tranches: [ids], valeurs: {code: nombre}}.
+   *  - totale : population de la zone ; quartier = somme de ses IRIS ; Hors QPV et Reste de Bordeaux par différence ;
+   *  - ages : somme des tranches cochées (IRIS et quartiers : 10 tranches ; QPV et Hors QPV : 4 tranches) ;
+   *  - saisie : valeurs entrées par l'agent ; Bordeaux = leur somme si toutes les zones en ont une.
+   * Zone sans population connue : null (zone « sans valeur », rien d'inventé).
+   * @returns {{zones: {code: {pop, estimee}|null}, bordeaux: nombre|null, millesime: texte, libelle: texte}}
+   */
+  function populationsZonage(zonage, pop, irisZones, denom) {
+    const d = denom || { type: 'totale' };
+    const zones = {};
+    const vide = function (millesime, libelle) {
+      Object.keys(zonage.zones).forEach(function (c) { zones[c] = null; });
+      return { zones: zones, bordeaux: null, millesime: millesime, libelle: libelle };
+    };
+    if (d.type === 'saisie') {
+      let s = 0, complet = true;
+      Object.keys(zonage.zones).forEach(function (c) {
+        const v = d.valeurs ? d.valeurs[c] : undefined;
+        zones[c] = typeof v === 'number' && isFinite(v) ? { pop: v, estimee: false } : null;
+        if (zones[c]) s += v; else complet = false;
+      });
+      return { zones: zones, bordeaux: complet ? s : null, millesime: 'valeurs saisies par l’agent', libelle: 'valeurs saisies' };
+    }
+    if (!pop) return vide('', 'population');
+    const base = zonage.partition || zonage.id;
+    const famille = familleAges(zonage);
+    let lire, bordeaux, millesime = pop.millesime, libelle = 'population';
+    if (d.type === 'ages') {
+      const ids = d.tranches || [];
+      if (!famille || !pop.tranches || !ids.length) return vide(pop.millesimeAges || '', 'tranches d’âge');
+      const ordre = pop.tranches[famille].map(function (x) { return x.id; });
+      const somme = function (a) { return a ? ids.reduce(function (s, t) { return s + (a[t] || 0); }, 0) : null; };
+      lire = function (k) { return pop.irisAges[k] ? somme(pop.irisAges[k]) : null; };
+      bordeaux = somme(pop.bordeauxAges);
+      millesime = pop.millesimeAges;
+      libelle = libelleTranches(ids, ordre);
+      if (base === 'qpv') {
+        const estimees = pop.qpvAgesEstimees || {};
+        zones.__qpv = function (c) {
+          // Hors QPV : par différence avec des parts estimées (Benauge, Carle Vernet) : signalé « estimée ».
+          if (c === CODE_RESTE_QPV) return { pop: somme(pop.horsQpvAges), estimee: true };
+          if (!pop.qpvAges[c]) return null;
+          const deduite = (estimees[c] || []).some(function (t) { return ids.indexOf(t) >= 0; });
+          return { pop: somme(pop.qpvAges[c]), estimee: !!(pop.qpv[c] && pop.qpv[c].estimee) || deduite };
+        };
+      }
+    } else {
+      lire = function (k) { return k in pop.iris ? pop.iris[k] : null; };
+      bordeaux = pop.bordeaux;
+    }
+    const parQpv = zones.__qpv;
+    delete zones.__qpv;
     const unique = function (c) {
-      if (base === 'iris') return c in pop.iris ? { pop: pop.iris[c], estimee: false } : null;
+      if (base === 'iris') { const v = lire(c); return v === null ? null : { pop: v, estimee: false }; }
       if (base === 'quartier') {
         let s = 0, n = 0;
         Object.keys(irisZones || {}).forEach(function (k) {
-          if (String(irisZones[k].quartier) === String(c) && k in pop.iris) { s += pop.iris[k]; n++; }
+          const v = String(irisZones[k].quartier) === String(c) ? lire(k) : null;
+          if (v !== null) { s += v; n++; }
         });
         return n ? { pop: s, estimee: false } : null;
       }
       if (base === 'qpv') {
+        if (parQpv) return parQpv(c);
         if (c === CODE_RESTE_QPV) return { pop: pop.horsQpv, estimee: false };
         return pop.qpv[c] ? { pop: pop.qpv[c].pop, estimee: !!pop.qpv[c].estimee } : null;
       }
@@ -10258,8 +10374,8 @@ function prechargerCartes() {
       zones[c] = unique(c);
       if (zones[c]) somme += zones[c].pop; else complet = false;
     });
-    if (zonage.partition) zones[zonage.reste] = complet ? { pop: pop.bordeaux - somme, estimee: false } : null;
-    return { zones: zones, bordeaux: pop.bordeaux, millesime: pop.millesime };
+    if (zonage.partition) zones[zonage.reste] = complet && bordeaux !== null ? { pop: bordeaux - somme, estimee: false } : null;
+    return { zones: zones, bordeaux: bordeaux, millesime: millesime, libelle: libelle };
   }
 
   // -------------------------------------------------------------------
@@ -11125,6 +11241,9 @@ function prechargerCartes() {
     zonesQpv: zonesQpv,
     construireZonages: construireZonages,
     populationsZonage: populationsZonage,
+    familleAges: familleAges,
+    libelleTranches: libelleTranches,
+    lireCollage: lireCollage,
     proposerColonnesCoord: proposerColonnesCoord,
     lambert93VersDegres: lambert93VersDegres,
     detecterSysteme: detecterSysteme,
@@ -11250,7 +11369,7 @@ function prechargerCartes() {
         if (z && z.estimee) estimees.push(code);
       });
       return { zones: zonesP, bordeaux: Object.assign(cumul(), { valeur: p.bordeaux }), illisibles: [], estimees: estimees,
-        millesime: p.millesime || '' };
+        millesime: p.millesime || '', libelle: p.libelle || 'population' };
     }
     if (m.type === 'adresses') {
       // H-AC10 : une adresse par clé (adresse retenue, sinon position) ; comptée une fois par zone et pour Bordeaux.
@@ -12799,6 +12918,9 @@ function prechargerCartes() {
       textes: ancien ? ancien.textes : { titre: TITRE_DEFAUT, indicateur: INDICATEUR_DEFAUT, unite: '', seuils: '' },
       // Valeurs (lot 3) : mesures A à D et formule ; gardées si le nouveau fichier a les mêmes colonnes.
       choix: ancien && ancien.table.colonnes.join('\u0001') === etat.table.colonnes.join('\u0001') ? ancien.choix : AM.choixDefaut(),
+      // Dénominateur de la population (choix du porteur du 15/12/2026) : toute la population, tranches d'âge cochées
+      // (par famille de zonage) ou valeurs saisies (par zonage affiché).
+      denominateur: ancien ? ancien.denominateur : { type: 'totale', tranches: { iris: [], qpv: [] }, saisies: {} },
       // Fichier enrichi (décision 165) : format du fichier importé ; quartier et quartier de vie cochés au départ.
       dateBan: colonnesAdresse() && etat.indexBan ? etat.indexBan.date : null,
       exportFormat: /\.xlsx$/i.test(etat.nomFichier) ? 'xlsx' : 'csv',
@@ -12861,6 +12983,7 @@ function prechargerCartes() {
     r.territoires[r.zonage] = Array.prototype.map.call(document.querySelectorAll('#ac-territoires-contenu input.ac-terr:checked'), function (x) { return x.value; });
     const n = r.territoires[r.zonage].length;
     $('ac-territoires-resume').textContent = resumeTerritoires(n);
+    majDenominateur();
     dessiner();
     annoncer(n ? 'Carte mise à jour : ' + n + (n > 1 ? ' zones choisies' : ' zone choisie') + ', les autres regroupées dans « Reste de Bordeaux ».'
       : 'Carte mise à jour : toutes les zones du découpage.');
@@ -12929,6 +13052,7 @@ function prechargerCartes() {
       r.zonage = $('ac-decoupage').value;
       fond.majMaille();
       remplirTerritoires();
+      majDenominateur();
       dessiner();
       annoncer('Carte mise à jour : ' + zonage(r.zonage).libelle + '.');
     });
@@ -12994,6 +13118,7 @@ function prechargerCartes() {
         '</p></div>';
     }).join('');
     return '<fieldset class="ac-modes"><legend>Que voulez-vous afficher ?</legend>' + modes + '</fieldset>' +
+      '<div id="ac-denom-bloc"' + (mode === 'volume' ? ' hidden' : '') + '></div>' +
       '<div id="ac-avance"' + (mode === 'avance' ? '' : ' hidden') + '>' +
       '<p class="cc-aide" id="ac-valeurs-aide">Une mesure par zone : nombre de lignes, nombre d’adresses distinctes (plusieurs lignes à la même ' +
       'adresse comptent pour une), somme ou moyenne d’une colonne, population de la zone (habitants recensés par l’Insee). ' +
@@ -13011,7 +13136,7 @@ function prechargerCartes() {
   /** Libellé automatique des données (champ « Nom des données » tant que l'agent ne l'a pas changé). */
   function indicateurAuto(r) {
     if (AM.estNombreSimple(r.choix)) return INDICATEUR_DEFAUT;
-    if (r.choix.mode === 'pourcentage') return INDICATEUR_DEFAUT + ' en % de la population';
+    if (r.choix.mode === 'pourcentage') return INDICATEUR_DEFAUT + ' en % ' + texteDenominateur(populationsAffichees(affiche().zonage));
     const cols = r.table.colonnes, m = r.choix.mesures;
     if (r.choix.formule === 'A' || r.choix.formule === 'B') return AM.libelleMesure(m[r.choix.formule], cols);
     if (r.choix.formule === 'libre') return 'Formule ' + r.choix.libre.trim();
@@ -13019,7 +13144,151 @@ function prechargerCartes() {
     return f.libelle.replace(/[AB]/g, function (x) { return m[x] ? AM.libelleMesure(m[x], cols) : x; });
   }
 
+  /** « de la population », « des 0 à 14 ans », « des valeurs saisies » : complément du pourcentage. */
+  function texteDenominateur(p) {
+    if (!p || p.libelle === 'population') return 'de la population';
+    if (p.libelle === 'valeurs saisies') return 'des valeurs saisies';
+    return 'des ' + p.libelle;
+  }
+
+  /** Clé des valeurs saisies : le zonage affiché (avec ses territoires choisis). */
+  function cleSaisie(z) { return z.id + (z.partition ? '|' + z.choisis.slice().sort().join(',') : ''); }
+
+  /** Dénominateur du zonage affiché, pour AC.populationsZonage. */
+  function denominateurCourant(z) {
+    const d = etat.resultat.denominateur, famille = AC.familleAges(z);
+    return { type: d.type, tranches: famille ? d.tranches[famille] : [], valeurs: d.saisies[cleSaisie(z)] || {} };
+  }
+
+  /** Change le dénominateur : nom des données suivi, carte redessinée, annonce. */
+  function appliquerDenominateur(message) {
+    const r = etat.resultat, avant = r.textes.indicateurAvant;
+    if (avant !== undefined && (!r.textes.indicateur.trim() || r.textes.indicateur === avant)) {
+      r.textes.indicateur = indicateurAuto(r);
+      $('ac-indicateur').value = r.textes.indicateur;
+    }
+    dessiner();
+    annoncer(message);
+  }
+
+  /**
+   * Bloc « Population de référence » du volet « Valeurs » (choix du porteur du 15/12/2026) : toute la population,
+   * tranches d'âge à cocher (celles publiées pour le zonage), ou valeurs saisies par zone (cases ou collage d'Excel).
+   * Redessiné quand le zonage, les territoires ou le type changent ; les cases gardent leur valeur.
+   */
+  function majDenominateur() {
+    const bloc = $('ac-denom-bloc');
+    if (!bloc || !etat.resultat) return;
+    const r = etat.resultat, d = r.denominateur, z = affiche().zonage, famille = AC.familleAges(z);
+    const pop = CARTE_DATA.population_zones;
+    const radio = function (v, libelle) {
+      return '<div class="cc-case"><input type="radio" name="ac-denom-type" id="ac-denom-' + v + '" value="' + v + '"' +
+        (d.type === v ? ' checked' : '') + '> <label for="ac-denom-' + v + '">' + libelle + '</label></div>';
+    };
+    let detail = '';
+    if (d.type === 'ages') {
+      if (!famille || !pop || !pop.tranches) {
+        detail = '<p class="cc-aide">Pas de tranches d’âge publiées pour ce zonage : choisissez « Valeurs saisies à la main ».</p>';
+      } else {
+        const choisies = d.tranches[famille];
+        detail = '<fieldset class="ac-tranches" aria-describedby="ac-tranches-aide"><legend>Tranches d’âge à additionner</legend>' +
+          '<p class="cc-aide" id="ac-tranches-aide">' + esc(famille === 'qpv'
+            ? 'QPV et « Hors QPV » : l’Insee ne permet que ces 4 tranches (parts par âge des estimations 2020).'
+            : 'Tranches du recensement 2020 publiées par IRIS ; un quartier additionne ses IRIS.') + '</p>' +
+          '<div class="ac-tranches-liste">' + pop.tranches[famille].map(function (x) {
+            return '<div class="cc-case"><input type="checkbox" class="ac-tranche" id="ac-tr-' + x.id + '" value="' + x.id + '"' +
+              (choisies.indexOf(x.id) >= 0 ? ' checked' : '') + '> <label for="ac-tr-' + x.id + '">' + esc(x.libelle) + '</label></div>';
+          }).join('') + '</div>' +
+          (choisies.length ? '' : '<p class="cc-erreur" role="alert">Cochez au moins une tranche d’âge.</p>') + '</fieldset>';
+      }
+    } else if (d.type === 'saisie') {
+      const valeurs = d.saisies[cleSaisie(z)] || {};
+      const codes = Object.keys(z.zones).sort(function (a, b) {
+        return (!!z.zones[a].reste - !!z.zones[b].reste) || z.zones[a].nom.localeCompare(z.zones[b].nom, 'fr');
+      });
+      detail = '<div class="ac-saisie" tabindex="0" role="region" aria-label="Valeurs saisies par zone"><table><caption class="cc-sr">Valeur du dénominateur par zone</caption>' +
+        '<thead><tr><th scope="col">Zone</th><th scope="col">Valeur</th></tr></thead><tbody>' + codes.map(function (c, k) {
+          const v = valeurs[c];
+          return '<tr><th scope="row"><label for="ac-sai-' + k + '">' + esc(z.zones[c].nom) +
+            (z.zones[c].nom !== c && !z.zones[c].reste ? ' <span class="cc-nb">(' + esc(c) + ')</span>' : '') + '</label></th>' +
+            '<td><input type="text" inputmode="decimal" class="ac-sai" id="ac-sai-' + k + '" data-code="' + esc(c) + '" value="' +
+            (typeof v === 'number' ? esc(String(v).replace('.', ',')) : '') + '"></td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        '<label for="ac-coller">Coller depuis Excel (deux colonnes : code ou nom de la zone, valeur)</label>' +
+        '<textarea id="ac-coller" rows="3" aria-describedby="ac-coller-msg"></textarea>' +
+        '<div class="cc-actions"><button type="button" class="cc-bouton" id="ac-coller-appliquer">Appliquer le collage</button>' +
+        '<button type="button" class="cc-bouton" id="ac-sai-effacer">Tout effacer</button></div>' +
+        '<p class="cc-aide" id="ac-coller-msg" role="status">Case vide : zone sans valeur. Bordeaux = somme des valeurs si toutes les zones en ont une.</p>';
+    }
+    bloc.innerHTML = '<fieldset class="ac-denom"><legend>Population de référence (dénominateur)</legend>' +
+      '<p class="cc-aide">Sert au pourcentage et à la mesure « Population de la zone » du calcul avancé.</p>' +
+      radio('totale', 'Toute la population') + radio('ages', 'Une partie de la population (tranches d’âge)') +
+      radio('saisie', 'Valeurs saisies à la main') + '<div id="ac-denom-detail">' + detail + '</div></fieldset>';
+    bloc.querySelectorAll('input[name="ac-denom-type"]').forEach(function (x) {
+      x.addEventListener('change', function () {
+        r.textes.indicateurAvant = indicateurAuto(r);
+        d.type = x.value;
+        majDenominateur();
+        $('ac-denom-' + x.value).focus();
+        appliquerDenominateur('Population de référence : ' + x.nextElementSibling.textContent + '.');
+      });
+    });
+    bloc.querySelectorAll('input.ac-tranche').forEach(function (x) {
+      x.addEventListener('change', function () {
+        r.textes.indicateurAvant = indicateurAuto(r);
+        d.tranches[famille] = Array.prototype.map.call(bloc.querySelectorAll('input.ac-tranche:checked'), function (c) { return c.value; });
+        const alerte = bloc.querySelector('.ac-tranches .cc-erreur');
+        if (d.tranches[famille].length && alerte) alerte.remove();
+        if (!d.tranches[famille].length && !alerte) {
+          bloc.querySelector('.ac-tranches').insertAdjacentHTML('beforeend', '<p class="cc-erreur" role="alert">Cochez au moins une tranche d’âge.</p>');
+        }
+        appliquerDenominateur('Carte mise à jour : ' + indicateurAuto(r) + '.');
+      });
+    });
+    const cle = cleSaisie(z);
+    const lireCase = function (x) {
+      const v = CC.lireNombre(x.value);
+      if (!d.saisies[cle]) d.saisies[cle] = {};
+      x.setAttribute('aria-invalid', v !== null && isNaN(v) ? 'true' : 'false');
+      if (v === null || isNaN(v)) delete d.saisies[cle][x.getAttribute('data-code')];
+      else d.saisies[cle][x.getAttribute('data-code')] = v;
+      return v;
+    };
+    bloc.querySelectorAll('input.ac-sai').forEach(function (x) {
+      x.addEventListener('change', function () {
+        r.textes.indicateurAvant = indicateurAuto(r);
+        const v = lireCase(x);
+        appliquerDenominateur(v !== null && isNaN(v) ? 'Valeur illisible pour ' + x.closest('tr').querySelector('th').textContent + ' : zone sans valeur.'
+          : 'Carte mise à jour.');
+      });
+    });
+    if ($('ac-coller-appliquer')) {
+      $('ac-coller-appliquer').addEventListener('click', function () {
+        r.textes.indicateurAvant = indicateurAuto(r);
+        const res = AC.lireCollage($('ac-coller').value, z.zones);
+        d.saisies[cle] = Object.assign(d.saisies[cle] || {}, res.valeurs);
+        const n = Object.keys(res.valeurs).length;
+        majDenominateur();
+        const msg = n + (n > 1 ? ' valeurs reprises' : ' valeur reprise') + (res.ignorees.length ? ' ; ' + res.ignorees.length +
+          (res.ignorees.length > 1 ? ' lignes ignorées' : ' ligne ignorée') + ' : ' + res.ignorees.slice(0, 5).map(function (x) {
+            return 'ligne ' + x.ligne + ' (' + x.raison + ')';
+          }).join(', ') + (res.ignorees.length > 5 ? '…' : '') : '') + '.';
+        $('ac-coller-msg').textContent = msg;
+        $('ac-coller-appliquer').focus();
+        appliquerDenominateur(msg);
+      });
+      $('ac-sai-effacer').addEventListener('click', function () {
+        r.textes.indicateurAvant = indicateurAuto(r);
+        d.saisies[cle] = {};
+        majDenominateur();
+        $('ac-sai-effacer').focus();
+        appliquerDenominateur('Valeurs saisies effacées.');
+      });
+    }
+  }
+
   function installerValeurs() {
+    majDenominateur();
     const lire = function () {
       const r = etat.resultat, avant = indicateurAuto(r);
       const mesures = {};
@@ -13064,7 +13333,7 @@ function prechargerCartes() {
   /** Population des zones du découpage affiché (fichier « population » du site ; null si absent). */
   function populationsAffichees(z) {
     const iris = zonage('iris');
-    return AC.populationsZonage(z, CARTE_DATA.population_zones || null, iris ? iris.zones : null);
+    return AC.populationsZonage(z, CARTE_DATA.population_zones || null, iris ? iris.zones : null, denominateurCourant(z));
   }
 
   /** Calcul du lot 3 ; null pour le simple nombre de lignes (affichage des lots 1 et 2). */
@@ -13120,9 +13389,9 @@ function prechargerCartes() {
       let s = nom + (nom !== code && !z.zones[code].reste ? ' (' + code + ')' : '') +
         '\nVolume : ' + pluriel(nb, 'ligne') + ' (' + CC.formaterNombre(part, '%') + ' des lignes placées)';
       if (p && p.pop) {
-        s += '\nPourcentage : ' + CC.formaterNombre(Math.round(nb / p.pop * 10000) / 100, '%') + ' de la population (' +
-          CC.formaterNombre(Math.round(p.pop), '') + ' habitants' + (p.estimee ? ', estimée' : '') + ')';
-      } else s += '\nPourcentage : population inconnue';
+        s += '\nPourcentage : ' + CC.formaterNombre(Math.round(nb / p.pop * 10000) / 100, '%') + ' ' + texteDenominateur(pops) + ' (' +
+          CC.formaterNombre(Math.round(p.pop), '') + (pops.libelle === 'valeurs saisies' ? '' : ' habitants') + (p.estimee ? ', estimée' : '') + ')';
+      } else s += '\nPourcentage : ' + (pops && pops.libelle === 'valeurs saisies' ? 'aucune valeur saisie' : 'population inconnue');
       if (calc && r.choix.mode === 'avance') s += '\nValeur affichée : ' + nombre(code in calc.valeurs ? calc.valeurs[code] : null, unite);
       infos[code] = s;
     });
@@ -13151,9 +13420,10 @@ function prechargerCartes() {
       let s = '<li>' + x + ' = ' + esc(AM.libelleMesure(m, cols));
       if (m.type === 'population') {
         const mp = calc.mesures[x], noms = mp.estimees.map(function (c) { return affiche().zonage.zones[c].nom; });
-        s += ' <span class="cc-nb">(' + esc(mp.millesime || 'population indisponible') +
+        s += (mp.libelle && mp.libelle !== 'population' ? ' : ' + esc(mp.libelle) : '') + ' <span class="cc-nb">(' + esc(mp.millesime || 'population indisponible') +
           (b.valeur !== null ? ' ; Bordeaux : ' + esc(CC.formaterNombre(Math.round(b.valeur), '')) + ' habitants' : '') + ')</span>' +
-          (noms.length ? '<br>Population estimée (part bordelaise, moyenne de trois méthodes) : ' + esc(noms.join(', ')) + '.' : '');
+          (noms.length ? '<br>Population estimée (part bordelaise des QPV à cheval, moyenne de trois méthodes ; par âge : parts du QPV entier, ' +
+            'tranche non publiée déduite par différence, Hors QPV par différence) : ' + esc(noms.join(', ')) + '.' : '');
         return s + '</li>';
       }
       if (m.type === 'adresses') {
