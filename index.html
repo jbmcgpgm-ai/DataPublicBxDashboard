@@ -11,7 +11,7 @@
 <meta name="robots" content="noindex, nofollow">
 <!-- Politique de sécurité de contenu (audit du 16/11/2026, S-01) : seuls les scripts de la page
      (empreintes calculées par generate_dashboard.py) et les fichiers de cartes du site s'exécutent. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-uzvyzprd7ltAYz/M5qN8es4L9PYbg1nEVEf4hkLodvo=' 'sha256-0RfsGwo3nGWLhqv8ySRh0actpjPqxR8IW7MSsfWer68=' 'sha256-80hndLqgMDaidqbw8MOExYcdmQUJ5E6EhVJA8cqjPQE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-zEskXWCT7x84Xp4inIrxlnsIvcATAFWGs3eNamdnZTU=' 'sha256-0RfsGwo3nGWLhqv8ySRh0actpjPqxR8IW7MSsfWer68=' 'sha256-q7pQ/8kn1DMyiMYYihgiro9w3C7nRlF6oFhV/CrDNKU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
   @font-face {
     font-family: 'Spectral';
@@ -1349,16 +1349,45 @@
   .ac-adresse, .ac-homonymes { margin-top: 12px; }
   .ac-homonymes select { max-width: 100%; }
   /* Adresses non trouvées : un seul tableau, par bloc de fiabilité (décision du porteur du 15/12/2026). */
+  /* Boîte d'analyse plus large que celle du créateur de carte : le tableau des adresses y tient sans tronquer les propositions. */
+  #ac-dialog { width: min(1100px, calc(100vw - 32px)); }
   .ac-intr-defile { overflow-x: auto; }
-  .ac-intr-table { border-collapse: collapse; width: 100%; min-width: 560px; margin: 8px 0; }
-  .ac-intr-table th, .ac-intr-table td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+  .ac-intr-table { border-collapse: collapse; width: 100%; min-width: 520px; margin: 8px 0; table-layout: fixed; }
+  .ac-intr-c-adresse { width: 34%; }
+  .ac-intr-c-nb { width: 6em; }
+  .ac-intr-table th, .ac-intr-table td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top;
+    overflow-wrap: anywhere; }
+  .ac-intr-table tbody th[scope="row"] { font-weight: 600; }
   .ac-intr-table select { width: 100%; max-width: 100%; }
-  .ac-intr-bloc th { background: #f1efe9; padding-top: 10px; }
-  .ac-intr-bloc .cc-bouton { margin: 4px 4px 0 0; }
+  .ac-intr-raison { margin: 4px 0 0; font-size: 14px; color: var(--ink-secondary); }
+  .ac-intr-bloc th { background: #f1efe9; padding: 10px 8px; }
+  .ac-bloc-titre { display: block; }
+  .ac-bloc-boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-weight: 400; }
+  /* Téléphone : une fiche par adresse (adresse du fichier, nombre de lignes, liste et raison les uns sous les autres). */
+  @media (max-width: 600px) {
+    .ac-intr-table { min-width: 0; table-layout: auto; }
+    .ac-intr-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .ac-intr-table, .ac-intr-table tbody, .ac-intr-table tr, .ac-intr-table th, .ac-intr-table td { display: block; width: auto; }
+    .ac-intr-table colgroup { display: none; }
+    .ac-intr-table tbody tr:not(.ac-intr-bloc) { border-bottom: 1px solid var(--line); padding: 6px 0 8px; }
+    .ac-intr-table tbody tr:not(.ac-intr-bloc) > * { border-bottom: none; padding: 2px 6px; }
+    .ac-intr-nb { font-size: 14px; color: var(--ink-secondary); }
+  }
   .ac-territoires-liste { max-height: 50vh; overflow-y: auto; padding-right: 4px; }
   /* Lot 3 : volet « Valeurs » (mesures A à D, formule), méthode et référence Bordeaux sous la carte. */
   .ac-mesures { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin: 8px 0; }
   .ac-mesure { margin: 0; }
+  /* Choix simples du volet « Valeurs » et répartition entre les zones (décision du porteur du 15/12/2026). */
+  .ac-modes { margin: 0 0 10px; }
+  .ac-mode { margin: 4px 0; flex-wrap: wrap; }
+  .ac-mode .cc-aide { flex-basis: 100%; margin: 0 0 0 26px; }
+  .ac-repartition { margin: 14px 0; }
+  .ac-repartition h3 { font-size: 16px; margin: 0 0 8px; }
+  .ac-repartition-corps { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+  .ac-repartition-corps svg { flex: 0 0 auto; max-width: 100%; height: auto; }
+  .ac-parts { list-style: none; margin: 0; padding: 0; }
+  .ac-parts li { margin: 3px 0; display: flex; align-items: center; gap: 8px; }
+  .ac-parts .ac-sans-part { border-style: dashed; background: transparent; }
   .ac-mesure select, #ac-formule, #ac-libre { display: block; width: 100%; max-width: 100%; margin-bottom: 4px; }
   .ac-hachures { background: repeating-linear-gradient(45deg, #ded9d0 0 3px, #9a9185 3px 5px); }
   .ac-reference { margin: 8px 0 0; }
@@ -1495,7 +1524,7 @@ const DATA = {"entites_villes":["Bordeaux (commune)","Bordeaux Métropole (EPCI)
 // de fichiers contiennent une empreinte du contenu : le navigateur les garde
 // en cache et ne retelecharge que ce qui a change d'un build a l'autre.
 const CARTE_DATA = { base: null, overlays: null, quartiers_vie: null, ban: null, pyramide: null, energies: null, cartes: [{"id":"population","label":"Population et ménages"},{"id":"pauvrete","label":"Pauvreté et niveau de vie"},{"id":"emploi","label":"Emploi et formation"},{"id":"logement","label":"Logement"},{"id":"energies","label":"Énergies"},{"id":"dvf","label":"Marché immobilier (DVF)"},{"id":"sirene","label":"Tissu économique (Sirene)"},{"id":"chaleur","label":"Chaleur et vulnérabilité"},{"id":"urbain","label":"Vie urbaine et sécurité"},{"id":"culture","label":"Culture et patrimoine"},{"id":"sante","label":"Santé"},{"id":"estimations","label":"Estimations du projet"}] };
-const CARTE_FICHIERS = {"cartes":{"population":"cartes/carte_population.b6b73a8af4.js","pauvrete":"cartes/carte_pauvrete.a89e5f21a1.js","emploi":"cartes/carte_emploi.6b96473922.js","logement":"cartes/carte_logement.a780f88fb3.js","energies":"cartes/carte_energies.0cd3308cd8.js","dvf":"cartes/carte_dvf.473f97361f.js","sirene":"cartes/carte_sirene.07f98587a0.js","chaleur":"cartes/carte_chaleur.6589efc129.js","urbain":"cartes/carte_urbain.22cef5e201.js","culture":"cartes/carte_culture.f3e49bf923.js","sante":"cartes/carte_sante.e6bc7bbc27.js","estimations":"cartes/carte_estimations.fffe64ed27.js"},"base":"cartes/carte_base.15a6bc6650.js","overlays":"cartes/carte_overlays.3813e7b2ed.js","quartiers_vie":"cartes/carte_quartiers_vie.634ec85bcb.js","ban":"cartes/ban_bordeaux.5cc9a33cc1.js","pyramide":"cartes/pyramide_ages.87e7973af9.js","energies":"cartes/energies_donnees.b644bb97bf.js"};
+const CARTE_FICHIERS = {"cartes":{"population":"cartes/carte_population.b6b73a8af4.js","pauvrete":"cartes/carte_pauvrete.a89e5f21a1.js","emploi":"cartes/carte_emploi.6b96473922.js","logement":"cartes/carte_logement.a780f88fb3.js","energies":"cartes/carte_energies.0cd3308cd8.js","dvf":"cartes/carte_dvf.473f97361f.js","sirene":"cartes/carte_sirene.07f98587a0.js","chaleur":"cartes/carte_chaleur.6589efc129.js","urbain":"cartes/carte_urbain.22cef5e201.js","culture":"cartes/carte_culture.f3e49bf923.js","sante":"cartes/carte_sante.e6bc7bbc27.js","estimations":"cartes/carte_estimations.fffe64ed27.js"},"base":"cartes/carte_base.15a6bc6650.js","overlays":"cartes/carte_overlays.3813e7b2ed.js","quartiers_vie":"cartes/carte_quartiers_vie.634ec85bcb.js","ban":"cartes/ban_bordeaux.5cc9a33cc1.js","population_zones":"cartes/population_zones.b2cb07401c.js","pyramide":"cartes/pyramide_ages.87e7973af9.js","energies":"cartes/energies_donnees.b644bb97bf.js"};
 
 // Quartiers de vie (décision 157, puis 168 du 09/12/2026 : open data, dans les deux versions du site) : leur calque
 // est ajouté aux surcouches dès que les deux fichiers sont arrivés, dans n'importe quel ordre.
@@ -1512,6 +1541,8 @@ window.__carteChunk = function (cle, obj) {
   if (cle === 'quartiers_vie') { CARTE_DATA.quartiers_vie = obj; carteFusionnerQuartiersVie(); return; }
   // BAN de Bordeaux (analyse cartographique, lot 2) : chargée seulement pour un fichier à adresses.
   if (cle === 'ban') { CARTE_DATA.ban = obj; return; }
+  // Population des zones (analyse cartographique, « pourcentage », décision 201) : chargée à l'ouverture de l'outil.
+  if (cle === 'population_zones') { CARTE_DATA.population_zones = obj; return; }
   // Pyramide des âges (décision 173) : chargée à la première ouverture de son entrée.
   if (cle === 'pyramide') { CARTE_DATA.pyramide = obj; return; }
   // Carte « Énergies » (décisions 182 à 184) : chargée à la première ouverture d’une de ses quatre vues.
@@ -10073,8 +10104,12 @@ function prechargerCartes() {
         const x = introuvables[cle] || (introuvables[cle] = { texte: texteEcriture(morceaux), adresse: morceaux, nb: 0, corrigee: false, perimee: false });
         x.nb++;
         if (corrections[cle]) {
-          const pos = positionCorrection(o.index, corrections[cle]);
-          if (pos) { x.corrigee = true; return pos; }
+          const c = corrections[cle], pos = positionCorrection(o.index, c);
+          if (pos) {
+            x.corrigee = true;
+            return { lon: pos.lon, lat: pos.lat, source: c.numero ? (pos.estimee ? 'estimee' : 'correction') : 'centre',
+              adresse: (c.numero ? libelleNumero(c.numero, c.indice) + ' ' : '') + c.voie + ', ' + c.cp };
+          }
           x.perimee = true;   // adresse retenue absente de la BAN actuelle : la ligne reste introuvable
         }
       }
@@ -10082,7 +10117,7 @@ function prechargerCartes() {
         const x = ambigues[r.ambigue.cle] || (ambigues[r.ambigue.cle] = { voie: r.ambigue.voie, nb: 0, options: r.ambigue.options });
         x.nb++;
       }
-      return r.motif ? { motif: r.motif } : { lon: r.lon, lat: r.lat };
+      return r.motif ? { motif: r.motif } : r;
     });
     return { positions: positions, ambigues: ambigues, introuvables: introuvables };
   }
@@ -10126,6 +10161,8 @@ function prechargerCartes() {
       const ligne = { numero: l.numero, code: r.code || null, motif: r.motif || null, limite: !!r.limite };
       // Position gardée pour les lignes situées dans Bordeaux : points du fichier sur la carte (décision 166).
       if (!r.motif || r.motif === 'hors_zones') { ligne.lon = lon; ligne.lat = lat; }
+      // Fichier enrichi : adresse retenue et façon dont la ligne a été placée (décision du porteur du 15/12/2026).
+      if (!p.motif) { ligne.source = p.source || 'coordonnees'; ligne.adresse = p.adresse || ''; }
       lignes.push(ligne);
       if (ligne.code) {
         comptes[ligne.code]++;
@@ -10137,6 +10174,47 @@ function prechargerCartes() {
     });
     return { lignes: lignes, comptes: comptes, nbRangees: lignes.length - ecartees.length, ecartees: ecartees,
       parMotif: parMotif, limites: limites };
+  }
+
+  /**
+   * Population de chaque zone d'un découpage (« pourcentage » de l'analyse, décision du porteur du 15/12/2026), d'après
+   * le fichier « population » du site (scripts/livrable/population_zones.py, Insee au 1er janvier 2020).
+   * IRIS : population de l'IRIS ; quartier : somme de ses IRIS ; QPV : population bordelaise (2 estimées, H-AC8) ;
+   * « Hors QPV » : Bordeaux moins les QPV ; territoires choisis : leurs zones, « Reste de Bordeaux » par différence.
+   * Découpage sans population connue (quartiers de vie) : null pour chaque zone.
+   * @param irisZones  zones IRIS du site (propriété quartier) : pour la somme des quartiers
+   * @returns {{zones: {code: {pop, estimee}|null}, bordeaux: number|null, millesime: string}}
+   */
+  function populationsZonage(zonage, pop, irisZones) {
+    const zones = {};
+    if (!pop) {
+      Object.keys(zonage.zones).forEach(function (c) { zones[c] = null; });
+      return { zones: zones, bordeaux: null, millesime: '' };
+    }
+    const base = zonage.partition || zonage.id;
+    const unique = function (c) {
+      if (base === 'iris') return c in pop.iris ? { pop: pop.iris[c], estimee: false } : null;
+      if (base === 'quartier') {
+        let s = 0, n = 0;
+        Object.keys(irisZones || {}).forEach(function (k) {
+          if (String(irisZones[k].quartier) === String(c) && k in pop.iris) { s += pop.iris[k]; n++; }
+        });
+        return n ? { pop: s, estimee: false } : null;
+      }
+      if (base === 'qpv') {
+        if (c === CODE_RESTE_QPV) return { pop: pop.horsQpv, estimee: false };
+        return pop.qpv[c] ? { pop: pop.qpv[c].pop, estimee: !!pop.qpv[c].estimee } : null;
+      }
+      return null;
+    };
+    let somme = 0, complet = true;
+    Object.keys(zonage.zones).forEach(function (c) {
+      if (zonage.zones[c].reste && zonage.partition) return;
+      zones[c] = unique(c);
+      if (zones[c]) somme += zones[c].pop; else complet = false;
+    });
+    if (zonage.partition) zones[zonage.reste] = complet ? { pop: pop.bordeaux - somme, estimee: false } : null;
+    return { zones: zones, bordeaux: pop.bordeaux, millesime: pop.millesime };
   }
 
   // -------------------------------------------------------------------
@@ -10324,7 +10402,7 @@ function prechargerCartes() {
     // les deux lectures sont essayées.
     const lectures = [{ indice: indiceNormal(a.indice), voie: a.voie }];
     if (a.indice && a.voie) lectures.push({ indice: '', voie: a.indice + ' ' + a.voie });
-    let trouves = null, voieTrouvee = null;
+    let trouves = null, voieTrouvee = null, indTrouve = '';
     for (const lec of lectures) {
       for (let nom of variantesVoie(lec.voie)) {
         let voie = index.voies.get(nom);
@@ -10336,7 +10414,7 @@ function prechargerCartes() {
         if (!a.numero) continue;
         const liste = [];
         voie.parNumero.forEach(function (p) { (p.get(a.numero + '|' + lec.indice) || []).forEach(function (e) { liste.push(e); }); });
-        if (liste.length) { trouves = liste; voieTrouvee = { cle: nom, voie: voie }; break; }
+        if (liste.length) { trouves = liste; voieTrouvee = { cle: nom, voie: voie }; indTrouve = lec.indice; break; }
       }
       if (trouves) break;
     }
@@ -10356,10 +10434,23 @@ function prechargerCartes() {
     if (cps.length > 1) {
       const choix = homonymes[voieTrouvee.cle];
       const retenu = choix && trouves.filter(function (e) { return e.cp === choix; })[0];
-      if (retenu) return { lon: retenu.lon, lat: retenu.lat };
+      if (retenu) return trouvee(index, voieTrouvee, a.numero, indTrouve, retenu);
       return { motif: 'adresse_ambigue', ambigue: { cle: voieTrouvee.cle, voie: voieTrouvee.voie.nom, options: optionsHomonymes(voieTrouvee.voie) } };
     }
-    return { lon: trouves[0].lon, lat: trouves[0].lat };
+    return trouvee(index, voieTrouvee, a.numero, indTrouve, trouves[0]);
+  }
+
+  /** Adresse trouvée dans la BAN : position, libellé de l'adresse retenue (fichier enrichi) et source « ban ». */
+  function trouvee(index, voieTrouvee, numero, indice, e) {
+    let nom = voieTrouvee.voie.nom;
+    // Forme courte commune à plusieurs voies (« ~… ») : le nom de la voie qui porte cette adresse.
+    if (voieTrouvee.cle.charAt(0) === '~') {
+      const cle = numero + '|' + indice;
+      index.voies.forEach(function (v) {
+        if (v.parNumero.some(function (p) { return (p.get(cle) || []).indexOf(e) >= 0; })) nom = v.nom;
+      });
+    }
+    return { lon: e.lon, lat: e.lat, source: 'ban', adresse: libelleNumero(numero, indice) + ' ' + nom + ', ' + e.cp };
   }
 
   /** Voies homonymes : une option par code postal, avec la position d'une de ses adresses (pour dire le quartier). */
@@ -10877,7 +10968,18 @@ function prechargerCartes() {
    * @param choix [{ id, zonage, rang }] : découpages choisis (rangés dans l'ordre de COLONNES_ENRICHI)
    * @returns {{ lignes: Array<Array<string>>, colonnesAjoutees: Array<number> }} en-tête compris ; indices des colonnes ajoutées
    */
-  function lignesEnrichies(table, base, choix) {
+  // Colonnes « adresse retenue (BAN) » et « localisation » (option du fichier enrichi, décision du porteur du 15/12/2026).
+  const LOCALISATIONS = {
+    coordonnees: 'coordonnées du fichier',
+    ban: 'adresse trouvée dans la BAN',
+    correction: 'adresse corrigée (choix de l’agent)',
+    estimee: 'adresse corrigée, position estimée',
+    centre: 'centre de la voie, position approximative'
+  };
+  const LOCALISATION_ECARTEE = 'ligne écartée (voir motif)';
+
+  function lignesEnrichies(table, base, choix, options) {
+    const avecAdresse = !!(options && options.adresse);
     const n = table.colonnes.length;
     const ordre = COLONNES_ENRICHI.map(function (c) { return c.id; });
     const retenus = choix.slice().sort(function (a, b) { return ordre.indexOf(a.id) - ordre.indexOf(b.id); })
@@ -10885,6 +10987,7 @@ function prechargerCartes() {
     const entete = table.colonnes.slice(0, n);
     while (entete.length < n) entete.push('');
     retenus.forEach(function (c) { entete.push(c.def.colonne + ' (code)', c.def.colonne + ' (nom)'); });
+    if (avecAdresse) entete.push('adresse retenue (BAN)', 'localisation');
     entete.push('motif');
     const sortie = [entete];
     table.lignes.forEach(function (l, i) {
@@ -10901,6 +11004,10 @@ function prechargerCartes() {
         const z = c.zonage.zones[r.code];
         cellules.push(z.reste ? '' : r.code, z.reste ? 'Hors QPV' : z.nom);
       });
+      if (avecAdresse) {
+        if (b.source) cellules.push(b.adresse || '', LOCALISATIONS[b.source]);
+        else cellules.push('', LOCALISATION_ECARTEE);
+      }
       // Plusieurs découpages manqués : « Hors des quartiers et hors des quartiers de vie » (sans séparateur de CSV).
       cellules.push(commun || hors.map(function (h, k) { return k ? h.charAt(0).toLowerCase() + h.slice(1) : h; }).join(' et '));
       sortie.push(cellules);
@@ -10911,8 +11018,8 @@ function prechargerCartes() {
   }
 
   /** Fichier enrichi au format CSV : même séparateur que le fichier importé (« ; » pour un tableau Excel). */
-  function fichierEnrichi(table, base, choix) {
-    return texteCsv(lignesEnrichies(table, base, choix).lignes, table.separateur || ';');
+  function fichierEnrichi(table, base, choix, options) {
+    return texteCsv(lignesEnrichies(table, base, choix, options).lignes, table.separateur || ';');
   }
 
   /** Liste des lignes écartées : numéro de ligne, motif, puis les colonnes du fichier. */
@@ -10972,12 +11079,14 @@ function prechargerCartes() {
     indexer: indexer,
     zonesQpv: zonesQpv,
     construireZonages: construireZonages,
+    populationsZonage: populationsZonage,
     proposerColonnesCoord: proposerColonnesCoord,
     lambert93VersDegres: lambert93VersDegres,
     detecterSysteme: detecterSysteme,
     lireDegres: lireDegres,
     ranger: ranger,
     COLONNES_ENRICHI: COLONNES_ENRICHI,
+    LOCALISATIONS: LOCALISATIONS,
     lignesEnrichies: lignesEnrichies,
     fichierEnrichi: fichierEnrichi,
     fichierEcartees: fichierEcartees,
@@ -11012,8 +11121,20 @@ function prechargerCartes() {
     nombre: 'Nombre de lignes',
     somme: 'Somme',
     moyenne_valeurs: 'Moyenne des valeurs lisibles',
-    moyenne_lignes: 'Moyenne par ligne'
+    moyenne_lignes: 'Moyenne par ligne',
+    population: 'Population de la zone (Insee)'
   };
+  // Choix simples du volet « Valeurs » (décision du porteur du 15/12/2026) ; « avance » : mesures A à D et formule.
+  const MODES = {
+    volume: { libelle: 'Volume', aide: 'nombre de lignes du fichier dans chaque zone' },
+    pourcentage: { libelle: 'Pourcentage de la population', aide: 'lignes ÷ habitants de la zone × 100 ; plus de 100 % : plus de lignes que d’habitants' },
+    repartition: { libelle: 'Répartition entre les zones', aide: 'part de chaque zone dans le total des lignes placées (camembert, total 100 %)' },
+    avance: { libelle: 'Calcul avancé', aide: 'mesures A à D (nombre, somme, moyenne d’une colonne, population) et formule' }
+  };
+  const NB_ZONES_CAMEMBERT = 10;
+  // Couleurs des parts du camembert, distinctes et contrastées sur fond clair (le nom et le chiffre de chaque part
+  // sont aussi écrits dans la liste à côté : la couleur n'est jamais la seule information, RGAA 3.1).
+  const COULEURS_PARTS = ['#1f4e79', '#c55a11', '#548235', '#7030a0', '#b4005a', '#00758f', '#7f6000', '#5b5b5b', '#2e75b6', '#a50021'];
   // Formules de la liste fixe (brief) ; « libre » : formule saisie.
   const FORMULES = [
     { id: 'A', libelle: 'A', texte: 'A' },
@@ -11029,6 +11150,7 @@ function prechargerCartes() {
   /** Libellé d'une mesure : « Somme de « montant » », « Nombre de lignes ». */
   function libelleMesure(m, colonnes) {
     if (!m || m.type === 'nombre') return TYPES.nombre;
+    if (m.type === 'population') return TYPES.population;
     const col = colonnes[m.col];
     return TYPES[m.type] + ' de « ' + (col == null ? '?' : col) + ' »';
   }
@@ -11047,6 +11169,7 @@ function prechargerCartes() {
     if (m.type === 'somme') return c.somme;
     if (m.type === 'moyenne_valeurs') return c.lisibles ? c.somme / c.lisibles : null;   // H-Q, H-R
     if (m.type === 'moyenne_lignes') return c.lignes ? c.somme / c.lignes : null;        // H-Q, H-R
+    if (m.type === 'population') return c.population;
     throw new Error('Type de mesure inconnu : ' + m.type);
   }
 
@@ -11059,7 +11182,19 @@ function prechargerCartes() {
    * @returns {{zones: {code: {valeur, lignes, lisibles, vides, illisibles}}, bordeaux: {...}, illisibles: number[]}}
    *          illisibles : numéros des lignes placées dont la cellule n'est pas un nombre (H-P)
    */
-  function mesurer(table, rang, rangVille, m) {
+  function mesurer(table, rang, rangVille, m, populations) {
+    if (m.type === 'population') {
+      // Population de la zone : ne dépend pas du fichier ; null si inconnue (zone « sans valeur », H-R).
+      const p = populations || { zones: {}, bordeaux: null };
+      const zonesP = {}, estimees = [];
+      Object.keys(rang.comptes).forEach(function (code) {
+        const z = p.zones[code];
+        zonesP[code] = Object.assign(cumul(), { population: z ? z.pop : null, valeur: z ? z.pop : null, estimee: !!(z && z.estimee) });
+        if (z && z.estimee) estimees.push(code);
+      });
+      return { zones: zonesP, bordeaux: Object.assign(cumul(), { valeur: p.bordeaux }), illisibles: [], estimees: estimees,
+        millesime: p.millesime || '' };
+    }
     const cellule = {};
     if (m.type !== 'nombre') table.lignes.forEach(function (l) { cellule[l.numero] = CC.lireNombre(l.cellules[m.col]); });
     const ajouter = function (c, numero) {
@@ -11192,11 +11327,11 @@ function prechargerCartes() {
    * @returns {{valeurs: {code: nombre}, sansValeur: string[], bordeaux: nombre|null, mesures: {A: mesure…},
    *            lettres: string[], pourcent: boolean}} ; valeurs : zones avec un résultat (les autres : sansValeur)
    */
-  function calculer(table, rang, rangVille, choix) {
+  function calculer(table, rang, rangVille, choix, populations) {
     const lettres = LETTRES.filter(function (x) { return choix.mesures[x]; });
     const f = lireFormule(texteFormule(choix), lettres);
     const mesures = {};
-    f.lettres.forEach(function (x) { mesures[x] = mesurer(table, rang, rangVille, choix.mesures[x]); });
+    f.lettres.forEach(function (x) { mesures[x] = mesurer(table, rang, rangVille, choix.mesures[x], populations); });
     const valeurs = {}, sansValeur = [];
     Object.keys(rang.comptes).forEach(function (code) {
       const v = {};
@@ -11213,7 +11348,52 @@ function prechargerCartes() {
 
   /** Choix de départ : le nombre de lignes par zone (comme les lots 1 et 2). */
   function choixDefaut() {
-    return { mesures: { A: { type: 'nombre', col: -1 } }, formule: 'A', libre: '' };
+    return { mode: 'volume', mesures: { A: { type: 'nombre', col: -1 } }, formule: 'A', libre: '' };
+  }
+
+  /** Choix correspondant à un choix simple ; « avance » garde les mesures et la formule en cours. */
+  function choixMode(mode, actuel) {
+    if (mode === 'pourcentage') {
+      return { mode: mode, mesures: { A: { type: 'nombre', col: -1 }, B: { type: 'population', col: -1 } }, formule: 'A/B%', libre: '' };
+    }
+    if (mode === 'volume' || mode === 'repartition') return Object.assign(choixDefaut(), { mode: mode });
+    return Object.assign({}, actuel || choixDefaut(), { mode: 'avance' });
+  }
+
+  /**
+   * Répartition des lignes placées entre les zones : [{code, nom, nb, part}] du plus grand au plus petit (part de 0 à 1).
+   * Camembert seulement si NB_ZONES_CAMEMBERT zones au plus (sinon tableau trié) ; les zones à 0 ligne restent listées.
+   */
+  function repartition(comptes, zones) {
+    const total = Object.keys(comptes).reduce(function (s, c) { return s + comptes[c]; }, 0);
+    return Object.keys(comptes).map(function (c) {
+      return { code: c, nom: zones[c] ? zones[c].nom : c, nb: comptes[c], part: total ? comptes[c] / total : 0 };
+    }).sort(function (a, b) { return b.nb - a.nb || a.nom.localeCompare(b.nom, 'fr'); });
+  }
+
+  /** Camembert SVG (anneau) d'une répartition ; couleur de chaque part dans `couleur`. null si aucune ligne. */
+  function camembert(parts, titre) {
+    const avec = parts.filter(function (p) { return p.nb > 0; });
+    if (!avec.length) return null;
+    const t = 200, cx = 100, cy = 100, r = 92, ri = 48;
+    let angle = -Math.PI / 2, chemins = '';
+    const pt = function (rayon, a) { return (cx + rayon * Math.cos(a)).toFixed(2) + ',' + (cy + rayon * Math.sin(a)).toFixed(2); };
+    parts.forEach(function (p, i) {
+      p.couleur = COULEURS_PARTS[i % COULEURS_PARTS.length];
+      if (!p.nb) return;
+      if (avec.length === 1) {
+        chemins += '<circle cx="100" cy="100" r="70" fill="none" stroke="' + p.couleur + '" stroke-width="44"/>';
+        return;
+      }
+      const a1 = angle + p.part * 2 * Math.PI, grand = p.part > 0.5 ? 1 : 0;
+      chemins += '<path d="M ' + pt(ri, angle) + ' L ' + pt(r, angle) + ' A ' + r + ',' + r + ' 0 ' + grand + ' 1 ' + pt(r, a1) +
+        ' L ' + pt(ri, a1) + ' A ' + ri + ',' + ri + ' 0 ' + grand + ' 0 ' + pt(ri, angle) + ' Z" fill="' + p.couleur +
+        '" stroke="#fff" stroke-width="1.5"/>';
+      angle = a1;
+    });
+    return '<svg viewBox="0 0 ' + t + ' ' + t + '" width="' + t + '" height="' + t + '" role="img" aria-label="' +
+      String(titre).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }) +
+      ' : détail dans la liste à côté">' + chemins + '</svg>';
   }
 
   /** Vrai si le choix est le simple nombre de lignes (tableau et carte des lots 1 et 2). */
@@ -11233,7 +11413,13 @@ function prechargerCartes() {
     texteFormule: texteFormule,
     calculer: calculer,
     choixDefaut: choixDefaut,
-    estNombreSimple: estNombreSimple
+    estNombreSimple: estNombreSimple,
+    MODES: MODES,
+    NB_ZONES_CAMEMBERT: NB_ZONES_CAMEMBERT,
+    COULEURS_PARTS: COULEURS_PARTS,
+    choixMode: choixMode,
+    repartition: repartition,
+    camembert: camembert
   };
 }));
 
@@ -12301,28 +12487,29 @@ function prechargerCartes() {
         raison = (connue ? 'correction connue' : 'votre choix') + (x.perimee ? ', adresse absente de la BAN actuelle' : '') +
           (pos && pos.estimee ? ', numéro absent de la BAN : position estimée' : '');
       }
-      const tete = '<th scope="row" id="' + id + '-texte">« ' + esc(x.texte) + ' »</th><td>' + x.nb + '</td>';
+      const tete = '<th scope="row" id="' + id + '-texte">« ' + esc(x.texte) + ' »</th><td class="ac-intr-nb">' + pluriel(x.nb, 'ligne') + '</td>';
       if (!opts.length) {
-        return '<tr class="ac-intr-sans">' + tete + '<td>Ligne' + (x.nb > 1 ? 's écartées' : ' écartée') + '</td><td>' +
-          (p.sansNumero ? 'pas de numéro dans le fichier, ' : '') + 'aucune adresse proche dans la BAN</td></tr>';
+        return '<tr class="ac-intr-sans">' + tete + '<td>Ligne' + (x.nb > 1 ? 's écartées' : ' écartée') + '<p class="ac-intr-raison">' +
+          (p.sansNumero ? 'pas de numéro dans le fichier, ' : '') + 'aucune adresse proche dans la BAN</p></td></tr>';
       }
       return '<tr>' + tete + '<td><select id="' + id + '" class="ac-intr" data-cle="' + esc(k) + '" aria-labelledby="ac-intr-col-choix ' + id + '-texte">' +
         '<option value=""' + (actuelle ? '' : ' selected') + '>Écarter ' + (x.nb > 1 ? 'ces lignes' : 'cette ligne') + '</option>' + opts.join('') +
-        '</select></td><td>' + esc(raison || (actuelle ? '' : 'à choisir')) + '</td></tr>';
+        '</select><p class="ac-intr-raison">' + esc(raison || (actuelle ? '' : 'à choisir')) + '</p></td></tr>';
     };
     h += '<div class="ac-intr-defile" tabindex="0" role="region" aria-label="Tableau des adresses non trouvées (défile horizontalement)"><table class="ac-intr-table"><caption class="cc-sr">Adresses non trouvées et adresses proposées dans la BAN, par bloc de fiabilité</caption>' +
-      '<thead><tr><th scope="col">Adresse du fichier</th><th scope="col">Lignes</th><th scope="col" id="ac-intr-col-choix">Adresse retenue dans la BAN</th>' +
-      '<th scope="col">Raison</th></tr></thead>';
+      '<colgroup><col class="ac-intr-c-adresse"><col class="ac-intr-c-nb"><col></colgroup>' +
+      '<thead><tr><th scope="col">Adresse du fichier</th><th scope="col">Lignes</th><th scope="col" id="ac-intr-col-choix">Adresse retenue dans la BAN et raison</th>' +
+      '</tr></thead>';
     BLOCS_INTROUVABLES.forEach(function (b) {
       const l = lignes[b[0]];
       if (!l.length) return;
       const nb = l.reduce(function (s, r) { return s + etat.introuvables[r.k].nb; }, 0);
       const titre = b[1] + ' : ' + pluriel(l.length, 'adresse') + ', ' + pluriel(nb, 'ligne');
-      h += '<tbody><tr class="ac-intr-bloc"><th scope="rowgroup" colspan="4"><span id="ac-bloc-' + b[0] + '-titre">' + esc(titre) + '</span>' +
-        (b[0] === 'aucune' ? '' : ' <button type="button" class="cc-bouton ac-bloc-accepter" id="ac-bloc-' + b[0] + '-accepter" data-bloc="' + b[0] +
+      h += '<tbody><tr class="ac-intr-bloc"><th scope="rowgroup" colspan="3"><span class="ac-bloc-titre" id="ac-bloc-' + b[0] + '-titre">' + esc(titre) + '</span>' +
+        (b[0] === 'aucune' ? '' : '<span class="ac-bloc-boutons"><button type="button" class="cc-bouton ac-bloc-accepter" id="ac-bloc-' + b[0] + '-accepter" data-bloc="' + b[0] +
           '" aria-describedby="ac-bloc-' + b[0] + '-titre">Accepter la 1<sup>re</sup> proposition de tout le bloc</button>' +
           ' <button type="button" class="cc-bouton ac-bloc-ecarter" id="ac-bloc-' + b[0] + '-ecarter" data-bloc="' + b[0] +
-          '" aria-describedby="ac-bloc-' + b[0] + '-titre">Écarter tout le bloc</button>') +
+          '" aria-describedby="ac-bloc-' + b[0] + '-titre">Écarter tout le bloc</button></span>') +
         '</th></tr>' + l.map(function (r) { return ligneHtml(r.k, r.i); }).join('') + '</tbody>';
     });
     h += '</table></div>';
@@ -12620,7 +12807,7 @@ function prechargerCartes() {
         Object.keys(AM.TYPES).map(function (t) {
           return '<option value="' + t + '"' + (m && m.type === t ? ' selected' : '') + '>' + esc(AM.TYPES[t]) + '</option>';
         }).join('');
-      const avecCol = m && m.type !== 'nombre';
+      const avecCol = m && m.type !== 'nombre' && m.type !== 'population';
       return '<fieldset class="ac-mesure"><legend>Mesure ' + x + '</legend>' +
         '<label for="ac-mes-' + x + '-type">Calcul</label><select id="ac-mes-' + x + '-type" class="ac-mes-type" data-lettre="' + x + '">' + types + '</select>' +
         '<div class="ac-mes-col"' + (avecCol ? '' : ' hidden') + '><label for="ac-mes-' + x + '-col">Colonne</label>' +
@@ -12629,7 +12816,18 @@ function prechargerCartes() {
     const formules = AM.FORMULES.map(function (f) {
       return '<option value="' + esc(f.id) + '"' + (r.choix.formule === f.id ? ' selected' : '') + '>' + esc(f.libelle) + '</option>';
     }).join('') + '<option value="libre"' + (r.choix.formule === 'libre' ? ' selected' : '') + '>Formule libre…</option>';
-    return '<p class="cc-aide" id="ac-valeurs-aide">Une mesure par zone : nombre de lignes, somme ou moyenne d’une colonne. ' +
+    // Décision du porteur du 15/12/2026 : quatre choix en clair ; les mesures A à D seulement pour le calcul avancé.
+    const mode = r.choix.mode || 'avance';
+    const modes = Object.keys(AM.MODES).map(function (k) {
+      const id = 'ac-mode-' + k;
+      return '<div class="cc-case ac-mode"><input type="radio" name="ac-mode" id="' + id + '" value="' + k + '"' + (mode === k ? ' checked' : '') +
+        ' aria-describedby="' + id + '-aide"> <label for="' + id + '">' + esc(AM.MODES[k].libelle) + '</label>' +
+        '<p class="cc-aide" id="' + id + '-aide">' + esc(AM.MODES[k].aide) + (k === 'pourcentage' && !CARTE_FICHIERS.population_zones ? ' (population indisponible)' : '') +
+        '</p></div>';
+    }).join('');
+    return '<fieldset class="ac-modes"><legend>Que voulez-vous afficher ?</legend>' + modes + '</fieldset>' +
+      '<div id="ac-avance"' + (mode === 'avance' ? '' : ' hidden') + '>' +
+      '<p class="cc-aide" id="ac-valeurs-aide">Une mesure par zone : nombre de lignes, somme ou moyenne d’une colonne, population de la zone. ' +
       'Moyenne des valeurs lisibles : les cellules vides ou illisibles sont ignorées. Moyenne par ligne : elles comptent pour 0. ' +
       'Les cellules vides ou illisibles sont signalées sous la carte.</p>' +
       '<div class="ac-mesures">' + mesures + '</div>' +
@@ -12638,12 +12836,13 @@ function prechargerCartes() {
       '<label for="ac-libre">Formule libre</label><input type="text" id="ac-libre" maxlength="200" autocomplete="off" spellcheck="false" value="' +
       esc(r.choix.libre) + '" aria-describedby="ac-libre-aide ac-formule-err">' +
       '<p class="cc-aide" id="ac-libre-aide">Lettres A à D, nombres, + − × ÷ (ou * et /) et parenthèses. Exemple : (A + B) / C.</p></div>' +
-      '<p class="cc-erreur" id="ac-formule-err" role="alert"></p>';
+      '<p class="cc-erreur" id="ac-formule-err" role="alert"></p></div>';
   }
 
   /** Libellé automatique des données (champ « Nom des données » tant que l'agent ne l'a pas changé). */
   function indicateurAuto(r) {
     if (AM.estNombreSimple(r.choix)) return INDICATEUR_DEFAUT;
+    if (r.choix.mode === 'pourcentage') return INDICATEUR_DEFAUT + ' en % de la population';
     const cols = r.table.colonnes, m = r.choix.mesures;
     if (r.choix.formule === 'A' || r.choix.formule === 'B') return AM.libelleMesure(m[r.choix.formule], cols);
     if (r.choix.formule === 'libre') return 'Formule ' + r.choix.libre.trim();
@@ -12657,10 +12856,10 @@ function prechargerCartes() {
       const mesures = {};
       AM.LETTRES.forEach(function (x) {
         const t = $('ac-mes-' + x + '-type').value;
-        $('ac-mes-' + x + '-col').parentNode.hidden = !t || t === 'nombre';
-        if (t) mesures[x] = { type: t, col: t === 'nombre' ? -1 : Number($('ac-mes-' + x + '-col').value) };
+        $('ac-mes-' + x + '-col').parentNode.hidden = !t || t === 'nombre' || t === 'population';
+        if (t) mesures[x] = { type: t, col: t === 'nombre' || t === 'population' ? -1 : Number($('ac-mes-' + x + '-col').value) };
       });
-      r.choix = { mesures: mesures, formule: $('ac-formule').value, libre: $('ac-libre').value };
+      r.choix = { mode: 'avance', mesures: mesures, formule: $('ac-formule').value, libre: $('ac-libre').value };
       $('ac-libre-bloc').hidden = r.choix.formule !== 'libre';
       // Nom des données : suit le calcul tant que l'agent ne l'a pas réécrit.
       if (!r.textes.indicateur.trim() || r.textes.indicateur === avant) {
@@ -12674,13 +12873,35 @@ function prechargerCartes() {
     document.querySelectorAll('#ac-valeurs select').forEach(function (s) { s.addEventListener('change', lire); });
     let attente = null;
     $('ac-libre').addEventListener('input', function () { clearTimeout(attente); attente = setTimeout(lire, 400); });
+    document.querySelectorAll('#ac-valeurs input[name="ac-mode"]').forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        const r = etat.resultat, avant = indicateurAuto(r);
+        r.choix = AM.choixMode(radio.value, r.choix);
+        // Mesures A à D réécrites d'après le choix simple, puis le focus revient sur le bouton choisi.
+        document.querySelector('#ac-valeurs .ac-panneau').innerHTML = htmlValeurs(r);
+        installerValeurs();
+        $('ac-mode-' + radio.value).focus();
+        if (!r.textes.indicateur.trim() || r.textes.indicateur === avant) {
+          r.textes.indicateur = indicateurAuto(r);
+          $('ac-indicateur').value = r.textes.indicateur;
+        }
+        dessiner();
+        annoncer('Carte mise à jour : ' + AM.MODES[radio.value].libelle + '.');
+      });
+    });
+  }
+
+  /** Population des zones du découpage affiché (fichier « population » du site ; null si absent). */
+  function populationsAffichees(z) {
+    const iris = zonage('iris');
+    return AC.populationsZonage(z, CARTE_DATA.population_zones || null, iris ? iris.zones : null);
   }
 
   /** Calcul du lot 3 ; null pour le simple nombre de lignes (affichage des lots 1 et 2). */
-  function calculValeurs(r, rang) {
+  function calculValeurs(r, rang, z) {
     if (AM.estNombreSimple(r.choix)) { $('ac-formule-err').textContent = ''; return null; }
     try {
-      const c = AM.calculer(r.table, rang, rangement('quartier'), r.choix);
+      const c = AM.calculer(r.table, rang, rangement('quartier'), r.choix, populationsAffichees(z));
       $('ac-formule-err').textContent = '';
       return c;
     } catch (err) {
@@ -12692,12 +12913,44 @@ function prechargerCartes() {
 
   function nombre(v, unite) { return v === null ? 'sans valeur' : CC.formaterNombre(v, unite); }
 
+  /** Valeur d'une mesure dans le tableau : population arrondie à l'habitant (IRIS et estimations : décimales). */
+  function nombreMesure(r, x, v) {
+    if (v === null) return r.choix.mesures[x].type === 'population' ? 'population inconnue' : 'sans valeur';
+    return CC.formaterNombre(r.choix.mesures[x].type === 'population' ? Math.round(v) : v, '');
+  }
+
+  /** Répartition des lignes entre les zones (choix « Répartition ») : camembert et liste, ou liste triée au-delà de 10 zones. */
+  function repartitionHtml(z, rang, indicateur, unite) {
+    const parts = AM.repartition(rang.comptes, z.zones);
+    const pct = function (p) { return CC.formaterNombre(Math.round(p.part * 1000) / 10, '%'); };
+    const titre = 'Répartition entre les zones : ' + indicateur;
+    // Le camembert colore les parts (p.couleur) : il est construit avant la liste, qui reprend ces couleurs.
+    const avecCamembert = parts.length <= AM.NB_ZONES_CAMEMBERT ? AM.camembert(parts, titre) : null;
+    const liste = '<ul class="ac-parts">' + parts.map(function (p) {
+      // Zone sans ligne : pas de part dans le camembert, donc pas de pastille.
+      return '<li>' + (avecCamembert ? '<span class="cc-pastille' + (p.nb ? '' : ' ac-sans-part') + '"' + (p.nb ? ' style="background:' + p.couleur + '"' : '') +
+        '></span>' : '') + '<span>' + esc(p.nom) + ' : <strong>' + esc(CC.formaterNombre(p.nb, unite)) + '</strong> (' + esc(pct(p)) + ')</span></li>';
+    }).join('') + '</ul>';
+    return '<section class="ac-repartition" aria-labelledby="ac-repartition-titre"><h3 id="ac-repartition-titre">' + esc(titre) + '</h3>' +
+      (avecCamembert ? '<div class="ac-repartition-corps">' + avecCamembert + liste + '</div>'
+        : '<p class="cc-aide">Camembert affiché pour ' + AM.NB_ZONES_CAMEMBERT + ' zones au plus (ici ' + parts.length +
+          ' zones) : liste triée de la plus grande part à la plus petite.</p>' + liste) +
+      '<p class="cc-aide">Total : ' + esc(CC.formaterNombre(rang.nbRangees, unite)) + ' lignes placées = 100 %.</p></section>';
+  }
+
   /** Méthode et cellules signalées (H-P) sous la carte. */
   function methodeHtml(r, calc, unite) {
     const cols = r.table.colonnes;
     const items = calc.lettres.map(function (x) {
       const m = r.choix.mesures[x], b = calc.mesures[x].bordeaux;
       let s = '<li>' + x + ' = ' + esc(AM.libelleMesure(m, cols));
+      if (m.type === 'population') {
+        const mp = calc.mesures[x], noms = mp.estimees.map(function (c) { return affiche().zonage.zones[c].nom; });
+        s += ' <span class="cc-nb">(' + esc(mp.millesime || 'population indisponible') +
+          (b.valeur !== null ? ' ; Bordeaux : ' + esc(CC.formaterNombre(Math.round(b.valeur), '')) + ' habitants' : '') + ')</span>' +
+          (noms.length ? '<br>Population estimée (part bordelaise, moyenne de trois méthodes) : ' + esc(noms.join(', ')) + '.' : '');
+        return s + '</li>';
+      }
       if (m.type !== 'nombre') {
         const pl = function (n, nom, adj) { const x = n > 1 ? 's' : ''; return n + ' ' + nom + x + ' ' + adj + x; };
         s += ' <span class="cc-nb">(Bordeaux : ' + pl(b.lisibles, 'valeur', 'lisible') + ', ' + pl(b.vides, 'cellule', 'vide') +
@@ -12725,7 +12978,12 @@ function prechargerCartes() {
       const id = 'ac-exp-' + c.id;
       return '<div class="cc-case"><input type="checkbox" class="ac-exp-col" id="' + id + '" value="' + c.id + '"' +
         (r.exportColonnes.indexOf(c.id) >= 0 ? ' checked' : '') + '> <label for="' + id + '">' + esc(libelles[c.id]) + '</label></div>';
-    }).join('');
+    }).join('') +
+      '<div class="cc-case"><input type="checkbox" class="ac-exp-col" id="ac-exp-adresse" value="adresse"' +
+      (r.exportColonnes.indexOf('adresse') >= 0 ? ' checked' : '') + ' aria-describedby="ac-exp-adresse-aide"> <label for="ac-exp-adresse">' +
+      'Adresse retenue et localisation</label><p class="cc-aide" id="ac-exp-adresse-aide">Deux colonnes : l’adresse de la BAN ' +
+      'utilisée pour placer la ligne, et comment elle a été placée (adresse trouvée, adresse corrigée, position estimée, centre de voie, ' +
+      'coordonnées du fichier) ou « ligne écartée ».</p></div>';
     const importe = /\.xlsx$/i.test(r.nomFichier) ? 'xlsx' : 'csv';
     const radio = function (v, libelle) {
       return '<div class="cc-case"><input type="radio" name="ac-exp-format" id="ac-exp-' + v + '" value="' + v + '"' +
@@ -12812,7 +13070,7 @@ function prechargerCartes() {
     let seuils = null;
     try { seuils = CC.lireSeuils(t.seuils, NB_SEUILS_MAX); erreurChamp('ac-seuils', ''); }
     catch (err) { erreurChamp('ac-seuils', err.message + ' Classes automatiques en attendant.'); }
-    const calc = calculValeurs(r, rang);
+    const calc = calculValeurs(r, rang, z);
     const titre = t.titre.trim(), indicateur = t.indicateur.trim() || (calc ? indicateurAuto(r) : INDICATEUR_DEFAUT);
     const unite = t.unite.trim() || (calc && calc.pourcent ? '%' : '');
     const valeurs = calc ? calc.valeurs : rang.comptes;
@@ -12840,7 +13098,7 @@ function prechargerCartes() {
     const lignes = AC.tableauComptes(z, rang.comptes, rang.nbRangees).map(function (l) {
       const debut = '<tr><th scope="row">' + esc(l.nom) + '</th><td>' + (l.code === AC.CODE_RESTE ? '' : esc(l.code)) + '</td>';
       if (calc) {
-        return debut + calc.lettres.map(function (x) { return '<td class="cc-num">' + esc(nombre(calc.mesures[x].zones[l.code].valeur, '')) + '</td>'; }).join('') +
+        return debut + calc.lettres.map(function (x) { return '<td class="cc-num">' + esc(nombreMesure(r, x, calc.mesures[x].zones[l.code].valeur)) + '</td>'; }).join('') +
           '<td class="cc-num">' + esc(nombre(l.code in calc.valeurs ? calc.valeurs[l.code] : null, unite)) + '</td></tr>';
       }
       return debut + '<td class="cc-num">' + esc(CC.formaterNombre(l.nb, unite)) + '</td><td class="cc-num">' +
@@ -12852,7 +13110,7 @@ function prechargerCartes() {
       : '<th scope="col">' + esc(indicateur) + '</th><th scope="col">Part des lignes placées</th>';
     const pied = calc
       ? '<tr><th scope="row">Bordeaux (toutes les lignes placées)</th><td></td>' + calc.lettres.map(function (x) {
-          return '<td class="cc-num">' + esc(nombre(calc.mesures[x].bordeaux.valeur, '')) + '</td>';
+          return '<td class="cc-num">' + esc(nombreMesure(r, x, calc.mesures[x].bordeaux.valeur)) + '</td>';
         }).join('') + '<td class="cc-num">' + esc(nombre(calc.bordeaux, unite)) + '</td></tr>'
       : '<tr><th scope="row">Total des lignes placées</th><td></td><td class="cc-num">' + esc(CC.formaterNombre(rang.nbRangees, unite)) +
         '</td><td class="cc-num">100 %</td></tr>';
@@ -12875,6 +13133,7 @@ function prechargerCartes() {
         pluriel(points.length, 'point') + ')</span></li></ul>' : '') +
       legendeFondHtml(fondCarte, z.id) + '</div></div>' +
       (calc ? methodeHtml(r, calc, unite) : '') +
+      (r.choix.mode === 'repartition' ? repartitionHtml(z, rang, indicateur, unite) : '') +
       '<div class="ac-bilan">' + bilanHtml(rang, r.table.lignes.length, r.dateBan) + '</div>' +
       '<details class="cc-tableau"' + (tableauOuvert ? ' open' : '') + '><summary>Tableau par zone (' + Object.keys(z.zones).length + ' zones)</summary>' +
       '<table><caption class="cc-sr">' + esc(indicateur) + ' par zone</caption><thead><tr><th scope="col">Zone</th><th scope="col">Code</th>' +
@@ -12993,14 +13252,16 @@ function prechargerCartes() {
     }
     $('ac-export-err').textContent = '';
     annoncer('Préparation du fichier enrichi…');
-    const choix = r.exportColonnes.map(function (id) { return { id: id, zonage: zonage(id), rang: rangement(id) }; });
+    const options = { adresse: r.exportColonnes.indexOf('adresse') >= 0 };
+    const choix = r.exportColonnes.filter(function (id) { return id !== 'adresse'; })
+      .map(function (id) { return { id: id, zonage: zonage(id), rang: rangement(id) }; });
     const base = rangement('quartier'), nom = nomBase(r.nomFichier) + '-enrichi';
     if (r.exportFormat === 'csv') {
-      telecharger(AC.fichierEnrichi(r.table, base, choix), nom + '.csv', 'text/csv;charset=utf-8');
+      telecharger(AC.fichierEnrichi(r.table, base, choix, options), nom + '.csv', 'text/csv;charset=utf-8');
       annoncer('Fichier enrichi prêt (CSV).');
       return;
     }
-    const e = AC.lignesEnrichies(r.table, base, choix);
+    const e = AC.lignesEnrichies(r.table, base, choix, options);
     const XL = window.EcritureXlsx, type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
     const neuf = function () { return XL.ecrireXlsx(e.lignes, { colonnesTexte: e.colonnesAjoutees, feuille: 'Données enrichies' }); };
     let fabrique, garde = false;
@@ -13075,6 +13336,8 @@ function prechargerCartes() {
     // [clé, nom dans le message, accord : '' masculin singulier, 'p' pluriel].
     const fichiers = [['base', 'Le fond des zones', ''], ['overlays', 'Le zonage QPV et les fonds de carte', 'p']];
     if (CARTE_FICHIERS.quartiers_vie) fichiers.push(['quartiers_vie', 'Les quartiers de vie', 'p']);
+    // Population des zones (« pourcentage », décision du porteur du 15/12/2026) : petit fichier.
+    if (CARTE_FICHIERS.population_zones) fichiers.push(['population_zones', 'La population des zones', 'f']);
     (function suivant(i) {
       if (i >= fichiers.length) { pret(); return; }
       const cle = fichiers[i][0];
