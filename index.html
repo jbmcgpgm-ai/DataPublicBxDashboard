@@ -11,7 +11,7 @@
 <meta name="robots" content="noindex, nofollow">
 <!-- Politique de sécurité de contenu (audit du 16/11/2026, S-01) : seuls les scripts de la page
      (empreintes calculées par generate_dashboard.py) et les fichiers de cartes du site s'exécutent. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-zEskXWCT7x84Xp4inIrxlnsIvcATAFWGs3eNamdnZTU=' 'sha256-0RfsGwo3nGWLhqv8ySRh0actpjPqxR8IW7MSsfWer68=' 'sha256-u/Der7OAldTjvSldMOhbeLqZ63Bp4D7N+1qBhquRnPI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-zEskXWCT7x84Xp4inIrxlnsIvcATAFWGs3eNamdnZTU=' 'sha256-0RfsGwo3nGWLhqv8ySRh0actpjPqxR8IW7MSsfWer68=' 'sha256-GDFRket2vSg0ohhmhD394Mk51VyqyNZTYABE4e2ZTrI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
   @font-face {
     font-family: 'Spectral';
@@ -8912,11 +8912,25 @@ function prechargerCartes() {
       leg += '<text x="0" y="' + (i * 18) + '" font-size="14" font-weight="700" fill="#241A1D">' + echapper(t) + '</text>';
       if (i) y += 18;
     });
+    // Texte coupé en lignes (légende de l'analyse cartographique : noms de zones longs, 15/12/2026).
+    const texteCoupe = function (x, txt, taille, gras, max) {
+      let h = '';
+      couperTexte(txt, max || 34).forEach(function (t, i) {
+        if (i) y += taille + 3;
+        h += '<text x="' + x + '" y="' + y + '" font-size="' + taille + '"' + (gras ? ' font-weight="700"' : '') + ' fill="#241A1D">' + echapper(t) + '</text>';
+      });
+      return h;
+    };
     o.classes.legende.forEach(function (l) {
       y += 26;
+      if (l.reference) {
+        // Analyse cartographique, légende zone par zone : valeur de référence (Bordeaux ou moyenne des zones).
+        leg += '<line x1="0" y1="' + (y - 5) + '" x2="22" y2="' + (y - 5) + '" stroke="#241A1D" stroke-width="2" stroke-dasharray="4 3"/>' +
+          texteCoupe(30, l.libelle, 13, true);
+        return;
+      }
       leg += '<rect x="0" y="' + (y - 13) + '" width="22" height="16" fill="' + l.couleur + '" stroke="#6B5A5E" stroke-width="0.5"/>' +
-        '<text x="30" y="' + y + '" font-size="13" fill="#241A1D">' + echapper(l.libelle) +
-        ' (' + l.nb + ' zone' + (l.nb > 1 ? 's' : '') + ')</text>';
+        texteCoupe(30, l.libelle + (o.classes.mode === 'zones' ? '' : ' (' + l.nb + ' zone' + (l.nb > 1 ? 's' : '') + ')'), 13);
     });
     const nbAbsentes = Object.keys(o.maille.zones).filter(function (c) { return !(c in o.valeurs); }).length;
     if (nbAbsentes) {
@@ -8925,8 +8939,36 @@ function prechargerCartes() {
         '<text x="30" y="' + y + '" font-size="13" fill="#241A1D">' + absent + ' (' + nbAbsentes + ')</text>';
     }
     y += 26;
-    leg += '<text x="0" y="' + y + '" font-size="11.5" fill="#6B5A5E">' +
-      (o.classes.mode === 'seuils' ? 'Classes : seuils choisis' : 'Classes de même effectif') + '</text>';
+    if (o.classes.mode === 'zones') {
+      couperTexte(o.classes.aide || 'Une couleur par zone', 40).forEach(function (t, i) {
+        if (i) y += 15;
+        leg += '<text x="0" y="' + y + '" font-size="11.5" fill="#6B5A5E">' + echapper(t) + '</text>';
+      });
+    } else {
+      leg += '<text x="0" y="' + y + '" font-size="11.5" fill="#6B5A5E">' +
+        (o.classes.mode === 'seuils' ? 'Classes : seuils choisis' : 'Classes de même effectif') + '</text>';
+    }
+    if (o.points && o.points.length) {
+      y += 26;
+      leg += '<circle cx="11" cy="' + (y - 4) + '" r="4" fill="' + COULEUR_POINTS_FICHIER + '" stroke="#ffffff" stroke-width="1"/>' +
+        texteCoupe(30, 'Lignes du fichier (' + o.points.length + ' points)', 13);
+    }
+    if (o.repartition) {
+      // Analyse cartographique : camembert de la répartition des lignes (SVG du camembert, parts et couleurs).
+      y += 34;
+      leg += texteCoupe(0, o.repartition.titre, 14, true);
+      if (o.repartition.svg) {
+        y += 10;
+        leg += '<g transform="translate(30,' + y + ') scale(0.8)">' + o.repartition.svg + '</g>';
+        y += 160;
+      }
+      o.repartition.parts.forEach(function (p) {
+        y += 20;
+        leg += (p.nb ? '<rect x="0" y="' + (y - 11) + '" width="14" height="14" fill="' + p.couleur + '"/>'
+          : '<rect x="0.5" y="' + (y - 10.5) + '" width="13" height="13" fill="none" stroke="#6B5A5E" stroke-dasharray="2 2"/>') +
+          texteCoupe(22, p.texte, 12, false, 36);
+      });
+    }
     const legFond = legendeFond(o.fond, o.maille.id);
     if (legFond.length) {
       y += 34;
@@ -12874,6 +12916,8 @@ function prechargerCartes() {
       '<p class="cc-sr" id="ac-statut" role="status"></p>' +
       '<div id="ac-sortie"></div>' +
       '<div class="cc-actions"><button type="button" class="cc-bouton" id="ac-modifier">Changer de fichier</button>' +
+      '<button type="button" class="cc-bouton" id="ac-png">Télécharger l’image (PNG)</button>' +
+      '<button type="button" class="cc-bouton" id="ac-svg">Télécharger l’image (SVG)</button>' +
       '<button type="button" class="cc-bouton" id="ac-ecartees" hidden>Télécharger les lignes écartées (CSV)</button></div>' +
       (interne ? htmlExport(r) : '') +
       '</div>';
@@ -12901,6 +12945,11 @@ function prechargerCartes() {
       });
     });
     $('ac-modifier').addEventListener('click', ouvrir);
+    $('ac-png').addEventListener('click', telechargerPng);
+    $('ac-svg').addEventListener('click', function () {
+      telecharger(svgImage(), nomImage('svg'), 'image/svg+xml');
+      annoncer('Image de la carte téléchargée (SVG).');
+    });
     $('ac-ecartees').addEventListener('click', function () {
       telecharger(AC.fichierEcartees(r.table, rangement(r.zonage)), 'lignes-ecartees-' + nomBase(r.nomFichier) + '.csv');
     });
@@ -13089,6 +13138,8 @@ function prechargerCartes() {
       : { valeur: codes.reduce(function (s, c) { return s + valeurs[c]; }, 0) / codes.length, libelle: 'Moyenne des zones' };
     const c = AM.classesParZone(valeurs, z.zones, ref, unite);
     c.refBordeaux = !!ref.bordeaux;
+    c.aide = 'Une couleur par zone. Orange : au-dessus ' + (ref.bordeaux ? 'de la valeur de Bordeaux' : 'de la moyenne des zones') +
+      ' ; bleu : en dessous. Plus la couleur est foncée, plus l’écart est grand.';
     return c;
   }
 
@@ -13288,8 +13339,7 @@ function prechargerCartes() {
       (nbSans ? '<li><span class="cc-pastille ac-hachures"></span>Sans valeur <span class="cc-nb">(' + pluriel(nbSans, 'zone') + ')</span></li>' : '') + '</ul>' +
       (calc && !classes.refBordeaux ? '<p class="ac-reference">Bordeaux : <strong>' + esc(nombre(calc.bordeaux, unite)) + '</strong></p>' : '') +
       '<p class="cc-aide">' + (classes.mode === 'seuils' ? 'Classes : seuils choisis.'
-        : classes.mode === 'zones' ? 'Une couleur par zone. Orange : au-dessus ' + (classes.refBordeaux ? 'de la valeur de Bordeaux' : 'de la moyenne des zones') +
-          ' ; bleu : en dessous. Plus la couleur est foncée, plus l’écart est grand.'
+        : classes.mode === 'zones' ? classes.aide
         : 'Classes contenant à peu près le même nombre de zones.') + '</p>' +
       '<p class="cc-aide">Survolez une zone pour lire son volume et son pourcentage.</p>' +
       repartitionHtml(z, rang) +
@@ -13303,6 +13353,18 @@ function prechargerCartes() {
       '<table><caption class="cc-sr">' + esc(indicateur) + ' par zone</caption><thead><tr><th scope="col">Zone</th><th scope="col">Code</th>' +
       entete + '</tr></thead><tbody>' + lignes + '</tbody><tfoot>' + pied + '</tfoot></table></details>';
     $('ac-ecartees').hidden = !rang.ecartees.length;
+    // Carte dessinée, pour l'image téléchargée (comme « Créer ma carte », demande du 15/12/2026).
+    const parts = AM.partsCamembert(AM.repartition(rang.comptes, z.zones));
+    const svgParts = AM.camembert(parts, 'Répartition des lignes entre les zones');
+    const pctPart = function (p) { return CC.formaterNombre(Math.round(p.part * 1000) / 10, '%'); };
+    const mp = calc ? calc.lettres.map(function (x) { return calc.mesures[x]; }).filter(function (m) { return m.millesime; })[0] : null;
+    etat.image = { maille: maille, valeurs: valeurs, classes: classes, titre: titre || indicateur, indicateur: indicateur, unite: unite,
+      fond: fondCarte, points: points, absent: 'Sans valeur',
+      source: 'fichier « ' + r.nomFichier + ' » · ' + z.libelle + (mp ? ' · population : ' + mp.millesime : '') +
+        (calc && calc.bordeaux !== null && !classes.refBordeaux ? ' · Bordeaux : ' + nombre(calc.bordeaux, unite) : ''),
+      millesime: new Date().toLocaleDateString('fr-FR'),
+      repartition: { titre: 'Répartition des lignes entre les zones (' + rang.nbRangees + ' lignes = 100 %)', svg: svgParts,
+        parts: parts.map(function (p) { return { nb: p.nb, couleur: p.couleur, texte: p.nom + ' : ' + CC.formaterNombre(p.nb, '') + ' (' + pctPart(p) + ')' }; }) } };
     installerZoom();
   }
 
@@ -13448,6 +13510,38 @@ function prechargerCartes() {
     }).catch(function (err) {
       $('ac-export-err').textContent = 'Le fichier Excel n’a pas pu être fabriqué (' + err.message + '). Choisissez le format CSV.';
     });
+  }
+
+  /** Image de la carte (titre, carte, légende, camembert, source), même mise en page que « Créer ma carte ». */
+  function svgImage() { return CC.construireSvg(etat.image); }
+
+  function nomImage(ext) {
+    const base = String(etat.image.titre).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'carte';
+    return base + '.' + ext;
+  }
+
+  function telechargerPng() {
+    const svg = svgImage();
+    // Dimensions lues sur la balise <svg> elle-même (pas sur le camembert intérieur).
+    const dim = /^<svg[^>]* width="(\d+)" height="(\d+)"/.exec(svg);
+    const l = Number(dim[1]), h = Number(dim[2]);
+    const img = new Image();
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    img.onload = function () {
+      const canvas = document.createElement('canvas');
+      canvas.width = l * 2; canvas.height = h * 2;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(2, 2);
+      ctx.drawImage(img, 0, 0, l, h);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(function (b) {
+        telecharger(b, nomImage('png'), 'image/png');
+        annoncer('Image de la carte téléchargée (PNG).');
+      }, 'image/png');
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); annoncer('L’image n’a pas pu être créée. Essayez le format SVG.'); };
+    img.src = url;
   }
 
   function nomBase(nom) {
