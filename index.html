@@ -11,7 +11,7 @@
 <meta name="robots" content="noindex, nofollow">
 <!-- Politique de sécurité de contenu (audit du 16/11/2026, S-01) : seuls les scripts de la page
      (empreintes calculées par generate_dashboard.py) et les fichiers de cartes du site s'exécutent. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-zEskXWCT7x84Xp4inIrxlnsIvcATAFWGs3eNamdnZTU=' 'sha256-0RfsGwo3nGWLhqv8ySRh0actpjPqxR8IW7MSsfWer68=' 'sha256-q7pQ/8kn1DMyiMYYihgiro9w3C7nRlF6oFhV/CrDNKU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-o4HbcnMCTRSfpzqrOU8uU+2jtS1ElQyotHxjkh2Xzbc=' 'sha256-zEskXWCT7x84Xp4inIrxlnsIvcATAFWGs3eNamdnZTU=' 'sha256-0RfsGwo3nGWLhqv8ySRh0actpjPqxR8IW7MSsfWer68=' 'sha256-u/Der7OAldTjvSldMOhbeLqZ63Bp4D7N+1qBhquRnPI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
   @font-face {
     font-family: 'Spectral';
@@ -1381,10 +1381,12 @@
   .ac-modes { margin: 0 0 10px; }
   .ac-mode { margin: 4px 0; flex-wrap: wrap; }
   .ac-mode .cc-aide { flex-basis: 100%; margin: 0 0 0 26px; }
-  .ac-repartition { margin: 14px 0; }
+  /* Répartition toujours affichée, dans la colonne de la légende, sous les valeurs (15/12/2026). */
+  .ac-repartition { margin: 14px 0; background: #ffffff; border: 1px solid #ded9d0; border-radius: 8px; padding: 12px; }
   .ac-repartition h3 { font-size: 16px; margin: 0 0 8px; }
-  .ac-repartition-corps { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
-  .ac-repartition-corps svg { flex: 0 0 auto; max-width: 100%; height: auto; }
+  .ac-repartition svg { display: block; margin: 0 auto 10px; max-width: 100%; height: auto; }
+  .ac-legende-ref { font-size: 13px; }
+  .ac-ref-trait { display: inline-block; width: 22px; border-top: 2px dashed #241A1D; }
   .ac-parts { list-style: none; margin: 0; padding: 0; }
   .ac-parts li { margin: 3px 0; display: flex; align-items: center; gap: 8px; }
   .ac-parts .ac-sans-part { border-style: dashed; background: transparent; }
@@ -8881,7 +8883,8 @@ function prechargerCartes() {
       const z = o.maille.zones[code];
       const a = code in o.valeurs;
       const fill = a ? o.classes.couleurs[o.classes.classeDe[code]] : 'url(#cc-hachures)';
-      const info = z.nom + (z.nom !== code ? ' (' + code + ')' : '') + ' : ' +
+      // Analyse cartographique : texte de survol fourni par zone (volume et pourcentage, 15/12/2026).
+      const info = o.infos && o.infos[code] ? o.infos[code] : z.nom + (z.nom !== code ? ' (' + code + ')' : '') + ' : ' +
         (a ? formaterNombre(o.valeurs[code], o.unite) : absent);
       zones += '<path d="' + cheminSvg(z.geometry, proj) + '" fill="' + fill +
         '" stroke="' + (z.reste && a ? fill : '#ffffff') + '" stroke-width="0.8" data-code="' + echapper(code) + '"><title>' +
@@ -11122,16 +11125,28 @@ function prechargerCartes() {
     somme: 'Somme',
     moyenne_valeurs: 'Moyenne des valeurs lisibles',
     moyenne_lignes: 'Moyenne par ligne',
-    population: 'Population de la zone (Insee)'
+    population: 'Population de la zone (Insee)',
+    // Demande du porteur du 15/12/2026 (H-AC10) : lignes d'une même adresse comptées une fois.
+    adresses: 'Nombre d’adresses distinctes'
   };
+  // Mesures sans colonne : calculées sur les lignes placées ou lues dans les données de l'Insee.
+  const SANS_COLONNE = ['nombre', 'population', 'adresses'];
   // Choix simples du volet « Valeurs » (décision du porteur du 15/12/2026) ; « avance » : mesures A à D et formule.
+  // La répartition entre les zones (camembert) est toujours affichée à côté de la carte (demande du 15/12/2026) :
+  // elle n'est plus un choix.
   const MODES = {
     volume: { libelle: 'Volume', aide: 'nombre de lignes du fichier dans chaque zone' },
     pourcentage: { libelle: 'Pourcentage de la population', aide: 'lignes ÷ habitants de la zone × 100 ; plus de 100 % : plus de lignes que d’habitants' },
-    repartition: { libelle: 'Répartition entre les zones', aide: 'part de chaque zone dans le total des lignes placées (camembert, total 100 %)' },
-    avance: { libelle: 'Calcul avancé', aide: 'mesures A à D (nombre, somme, moyenne d’une colonne, population) et formule' }
+    avance: { libelle: 'Calcul avancé', aide: 'mesures A à D (nombre de lignes ou d’adresses distinctes, somme, moyenne d’une colonne, population) et formule' }
   };
   const NB_ZONES_CAMEMBERT = 10;
+  // Légende zone par zone (demande du 15/12/2026) : 8 zones au plus ; au-delà, des intervalles de valeurs.
+  const NB_ZONES_LEGENDE_PAR_ZONE = 8;
+  // Couleurs de part et d'autre de la référence : orange au-dessus, bleu en dessous (lisibles par les daltoniens) ;
+  // de la plus claire (près de la référence) à la plus foncée (écart le plus grand).
+  const DEGRADE_DESSUS = ['#fdd49e', '#b34700'];
+  const DEGRADE_DESSOUS = ['#c6dbef', '#08519c'];
+  const COULEUR_EGALE = '#ece7df';
   // Couleurs des parts du camembert, distinctes et contrastées sur fond clair (le nom et le chiffre de chaque part
   // sont aussi écrits dans la liste à côté : la couleur n'est jamais la seule information, RGAA 3.1).
   const COULEURS_PARTS = ['#1f4e79', '#c55a11', '#548235', '#7030a0', '#b4005a', '#00758f', '#7f6000', '#5b5b5b', '#2e75b6', '#a50021'];
@@ -11150,7 +11165,7 @@ function prechargerCartes() {
   /** Libellé d'une mesure : « Somme de « montant » », « Nombre de lignes ». */
   function libelleMesure(m, colonnes) {
     if (!m || m.type === 'nombre') return TYPES.nombre;
-    if (m.type === 'population') return TYPES.population;
+    if (SANS_COLONNE.indexOf(m.type) >= 0) return TYPES[m.type];
     const col = colonnes[m.col];
     return TYPES[m.type] + ' de « ' + (col == null ? '?' : col) + ' »';
   }
@@ -11194,6 +11209,21 @@ function prechargerCartes() {
       });
       return { zones: zonesP, bordeaux: Object.assign(cumul(), { valeur: p.bordeaux }), illisibles: [], estimees: estimees,
         millesime: p.millesime || '' };
+    }
+    if (m.type === 'adresses') {
+      // H-AC10 : une adresse par clé (adresse retenue, sinon position) ; comptée une fois par zone et pour Bordeaux.
+      const vues = {}, zonesA = {};
+      Object.keys(rang.comptes).forEach(function (code) { vues[code] = {}; zonesA[code] = cumul(); });
+      rang.lignes.forEach(function (l) {
+        if (!l.code || !vues[l.code]) return;
+        zonesA[l.code].lignes++;
+        vues[l.code][cleAdresse(l)] = true;
+      });
+      Object.keys(zonesA).forEach(function (code) { zonesA[code].valeur = Object.keys(vues[code]).length; });
+      const vb = {}, bA = cumul();
+      rangVille.lignes.forEach(function (l) { if (l.code) { bA.lignes++; vb[cleAdresse(l)] = true; } });
+      bA.valeur = Object.keys(vb).length;
+      return { zones: zonesA, bordeaux: bA, illisibles: [] };
     }
     const cellule = {};
     if (m.type !== 'nombre') table.lignes.forEach(function (l) { cellule[l.numero] = CC.lireNombre(l.cellules[m.col]); });
@@ -11356,7 +11386,8 @@ function prechargerCartes() {
     if (mode === 'pourcentage') {
       return { mode: mode, mesures: { A: { type: 'nombre', col: -1 }, B: { type: 'population', col: -1 } }, formule: 'A/B%', libre: '' };
     }
-    if (mode === 'volume' || mode === 'repartition') return Object.assign(choixDefaut(), { mode: mode });
+    // « repartition » : ancien choix (avant le 15/12/2026, camembert désormais toujours affiché) → volume.
+    if (mode === 'volume' || mode === 'repartition') return choixDefaut();
     return Object.assign({}, actuel || choixDefaut(), { mode: 'avance' });
   }
 
@@ -11371,11 +11402,93 @@ function prechargerCartes() {
     }).sort(function (a, b) { return b.nb - a.nb || a.nom.localeCompare(b.nom, 'fr'); });
   }
 
+  /**
+   * Parts du camembert : toutes jusqu'à NB_ZONES_CAMEMBERT zones ; au-delà, les plus grandes et une part
+   * « Autres zones » qui regroupe le reste (le camembert est toujours affiché, demande du 15/12/2026).
+   */
+  function partsCamembert(parts) {
+    if (parts.length <= NB_ZONES_CAMEMBERT) return parts;
+    const gardees = parts.slice(0, NB_ZONES_CAMEMBERT - 1), reste = parts.slice(NB_ZONES_CAMEMBERT - 1);
+    const nb = reste.reduce(function (s, p) { return s + p.nb; }, 0);
+    const part = reste.reduce(function (s, p) { return s + p.part; }, 0);
+    return gardees.concat([{ code: '', nom: 'Autres zones (' + reste.length + ')', nb: nb, part: part, autres: true }]);
+  }
+
+  /** Clé d'adresse d'une ligne placée (H-AC10) : adresse retenue sans accents ni majuscules, sinon position. */
+  function cleAdresse(l) {
+    if (l.adresse) {
+      return 'a:' + String(l.adresse).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ').trim();
+    }
+    if (typeof l.lon === 'number' && typeof l.lat === 'number') return 'p:' + l.lon.toFixed(6) + ',' + l.lat.toFixed(6);
+    return 'n:' + l.numero;
+  }
+
+  function melanger(a, b, t) {
+    let h = '#';
+    for (let i = 1; i < 7; i += 2) {
+      const x = parseInt(a.slice(i, i + 2), 16), y = parseInt(b.slice(i, i + 2), 16);
+      h += ('0' + Math.round(x + (y - x) * t).toString(16)).slice(-2);
+    }
+    return h;
+  }
+
+  /**
+   * Référence de la légende zone par zone (H-AC9) : la valeur de Bordeaux quand la valeur est un rapport ou une
+   * moyenne (pourcentage, A ÷ B, moyenne d'une colonne) ; sinon (nombre, somme, adresses, population) la moyenne des
+   * zones, car le total de Bordeaux n'est pas comparable à une zone.
+   */
+  function referenceEstBordeaux(choix) {
+    if (!choix || estNombreSimple(choix)) return false;
+    let texte;
+    try { texte = texteFormule(choix); } catch (e) { return false; }
+    if (/[/÷]/.test(texte)) return true;
+    return LETTRES.some(function (x) {
+      const m = choix.mesures[x];
+      return m && texte.toUpperCase().indexOf(x) >= 0 && /^moyenne/.test(m.type);
+    });
+  }
+
+  /**
+   * Couleurs zone par zone (8 zones au plus) : une couleur par zone, orange au-dessus de la référence, bleu en
+   * dessous, d'autant plus foncée que l'écart est grand. Même forme que CreateurCarte.calculerClasses.
+   * @param valeurs   {code: nombre} (zones sans valeur absentes)
+   * @param zones     {code: {nom}}
+   * @param reference {valeur: nombre, libelle: texte}
+   */
+  function classesParZone(valeurs, zones, reference, unite) {
+    const ref = reference.valeur;
+    const codes = Object.keys(valeurs).sort(function (a, b) {
+      return valeurs[b] - valeurs[a] || String(zones[a] ? zones[a].nom : a).localeCompare(zones[b] ? zones[b].nom : b, 'fr');
+    });
+    const tol = Math.abs(ref) * 1e-9;
+    let maxDessus = 0, maxDessous = 0;
+    codes.forEach(function (c) {
+      const e = valeurs[c] - ref;
+      if (e > tol) maxDessus = Math.max(maxDessus, e); else if (e < -tol) maxDessous = Math.max(maxDessous, -e);
+    });
+    const f = function (v) { return CC.formaterNombre(v, unite); };
+    const couleurs = [], classeDe = {}, dessus = [], dessous = [], egales = [];
+    codes.forEach(function (c, i) {
+      const e = valeurs[c] - ref;
+      let couleur, cote;
+      if (e > tol) { couleur = melanger(DEGRADE_DESSUS[0], DEGRADE_DESSUS[1], e / maxDessus); cote = dessus; }
+      else if (e < -tol) { couleur = melanger(DEGRADE_DESSOUS[0], DEGRADE_DESSOUS[1], -e / maxDessous); cote = dessous; }
+      else { couleur = COULEUR_EGALE; cote = egales; }
+      couleurs.push(couleur);
+      classeDe[c] = i;
+      cote.push({ couleur: couleur, libelle: (zones[c] ? zones[c].nom : c) + ' : ' + f(valeurs[c]), nb: 1, code: c });
+    });
+    const legende = dessus.concat(egales, [{ reference: true, libelle: reference.libelle + ' : ' + f(ref) }], dessous);
+    return { bornes: [], couleurs: couleurs, classeDe: classeDe, legende: legende, mode: 'zones', reference: ref,
+      nbDessus: dessus.length, nbDessous: dessous.length };
+  }
+
   /** Camembert SVG (anneau) d'une répartition ; couleur de chaque part dans `couleur`. null si aucune ligne. */
-  function camembert(parts, titre) {
+  function camembert(parts, titre, taille) {
     const avec = parts.filter(function (p) { return p.nb > 0; });
     if (!avec.length) return null;
-    const t = 200, cx = 100, cy = 100, r = 92, ri = 48;
+    const t = 200, cx = 100, cy = 100, r = 92, ri = 48, affiche = taille || t;
     let angle = -Math.PI / 2, chemins = '';
     const pt = function (rayon, a) { return (cx + rayon * Math.cos(a)).toFixed(2) + ',' + (cy + rayon * Math.sin(a)).toFixed(2); };
     parts.forEach(function (p, i) {
@@ -11391,7 +11504,7 @@ function prechargerCartes() {
         '" stroke="#fff" stroke-width="1.5"/>';
       angle = a1;
     });
-    return '<svg viewBox="0 0 ' + t + ' ' + t + '" width="' + t + '" height="' + t + '" role="img" aria-label="' +
+    return '<svg viewBox="0 0 ' + t + ' ' + t + '" width="' + affiche + '" height="' + affiche + '" role="img" aria-label="' +
       String(titre).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }) +
       ' : détail dans la liste à côté">' + chemins + '</svg>';
   }
@@ -11419,7 +11532,13 @@ function prechargerCartes() {
     COULEURS_PARTS: COULEURS_PARTS,
     choixMode: choixMode,
     repartition: repartition,
-    camembert: camembert
+    camembert: camembert,
+    partsCamembert: partsCamembert,
+    cleAdresse: cleAdresse,
+    referenceEstBordeaux: referenceEstBordeaux,
+    classesParZone: classesParZone,
+    SANS_COLONNE: SANS_COLONNE,
+    NB_ZONES_LEGENDE_PAR_ZONE: NB_ZONES_LEGENDE_PAR_ZONE
   };
 }));
 
@@ -12732,7 +12851,7 @@ function prechargerCartes() {
       '<p class="cc-sous-titre" id="ac-sous-titre"></p></div>' +
       '<button type="button" class="cc-bouton ac-menu" id="ac-menu" aria-expanded="false">Afficher le menu des cartes</button></div>' +
       '<div class="ac-reglages" role="group" aria-label="Réglages de la carte">' +
-      '<div class="ac-reglage-decoupage"><label for="ac-decoupage">Découpage</label>' +
+      '<div class="ac-reglage-decoupage"><label for="ac-decoupage">Zonage pour carte et calculs</label>' +
       '<select id="ac-decoupage" aria-describedby="ac-decoupage-aide">' + options + '</select>' +
       '<p class="cc-aide" id="ac-decoupage-aide"></p></div>' +
       '<div class="cc-case ac-reglage-points"><input type="checkbox" id="ac-points"' + (r.points ? ' checked' : '') + '> ' +
@@ -12807,7 +12926,7 @@ function prechargerCartes() {
         Object.keys(AM.TYPES).map(function (t) {
           return '<option value="' + t + '"' + (m && m.type === t ? ' selected' : '') + '>' + esc(AM.TYPES[t]) + '</option>';
         }).join('');
-      const avecCol = m && m.type !== 'nombre' && m.type !== 'population';
+      const avecCol = m && AM.SANS_COLONNE.indexOf(m.type) < 0;
       return '<fieldset class="ac-mesure"><legend>Mesure ' + x + '</legend>' +
         '<label for="ac-mes-' + x + '-type">Calcul</label><select id="ac-mes-' + x + '-type" class="ac-mes-type" data-lettre="' + x + '">' + types + '</select>' +
         '<div class="ac-mes-col"' + (avecCol ? '' : ' hidden') + '><label for="ac-mes-' + x + '-col">Colonne</label>' +
@@ -12827,7 +12946,8 @@ function prechargerCartes() {
     }).join('');
     return '<fieldset class="ac-modes"><legend>Que voulez-vous afficher ?</legend>' + modes + '</fieldset>' +
       '<div id="ac-avance"' + (mode === 'avance' ? '' : ' hidden') + '>' +
-      '<p class="cc-aide" id="ac-valeurs-aide">Une mesure par zone : nombre de lignes, somme ou moyenne d’une colonne, population de la zone. ' +
+      '<p class="cc-aide" id="ac-valeurs-aide">Une mesure par zone : nombre de lignes, nombre d’adresses distinctes (plusieurs lignes à la même ' +
+      'adresse comptent pour une), somme ou moyenne d’une colonne, population de la zone (habitants recensés par l’Insee). ' +
       'Moyenne des valeurs lisibles : les cellules vides ou illisibles sont ignorées. Moyenne par ligne : elles comptent pour 0. ' +
       'Les cellules vides ou illisibles sont signalées sous la carte.</p>' +
       '<div class="ac-mesures">' + mesures + '</div>' +
@@ -12856,8 +12976,9 @@ function prechargerCartes() {
       const mesures = {};
       AM.LETTRES.forEach(function (x) {
         const t = $('ac-mes-' + x + '-type').value;
-        $('ac-mes-' + x + '-col').parentNode.hidden = !t || t === 'nombre' || t === 'population';
-        if (t) mesures[x] = { type: t, col: t === 'nombre' || t === 'population' ? -1 : Number($('ac-mes-' + x + '-col').value) };
+        const sansCol = AM.SANS_COLONNE.indexOf(t) >= 0;
+        $('ac-mes-' + x + '-col').parentNode.hidden = !t || sansCol;
+        if (t) mesures[x] = { type: t, col: sansCol ? -1 : Number($('ac-mes-' + x + '-col').value) };
       });
       r.choix = { mode: 'avance', mesures: mesures, formule: $('ac-formule').value, libre: $('ac-libre').value };
       $('ac-libre-bloc').hidden = r.choix.formule !== 'libre';
@@ -12919,23 +13040,56 @@ function prechargerCartes() {
     return CC.formaterNombre(r.choix.mesures[x].type === 'population' ? Math.round(v) : v, '');
   }
 
-  /** Répartition des lignes entre les zones (choix « Répartition ») : camembert et liste, ou liste triée au-delà de 10 zones. */
-  function repartitionHtml(z, rang, indicateur, unite) {
-    const parts = AM.repartition(rang.comptes, z.zones);
+  /**
+   * Répartition des lignes placées entre les zones, toujours affichée à côté de la carte (demande du 15/12/2026) :
+   * camembert et liste ; au-delà de 10 zones, les 9 plus grandes et « Autres zones » (détail dans le tableau).
+   */
+  function repartitionHtml(z, rang) {
+    const parts = AM.partsCamembert(AM.repartition(rang.comptes, z.zones));
     const pct = function (p) { return CC.formaterNombre(Math.round(p.part * 1000) / 10, '%'); };
-    const titre = 'Répartition entre les zones : ' + indicateur;
+    const titre = 'Répartition des lignes entre les zones';
     // Le camembert colore les parts (p.couleur) : il est construit avant la liste, qui reprend ces couleurs.
-    const avecCamembert = parts.length <= AM.NB_ZONES_CAMEMBERT ? AM.camembert(parts, titre) : null;
+    const svg = AM.camembert(parts, titre, 240);
     const liste = '<ul class="ac-parts">' + parts.map(function (p) {
       // Zone sans ligne : pas de part dans le camembert, donc pas de pastille.
-      return '<li>' + (avecCamembert ? '<span class="cc-pastille' + (p.nb ? '' : ' ac-sans-part') + '"' + (p.nb ? ' style="background:' + p.couleur + '"' : '') +
-        '></span>' : '') + '<span>' + esc(p.nom) + ' : <strong>' + esc(CC.formaterNombre(p.nb, unite)) + '</strong> (' + esc(pct(p)) + ')</span></li>';
+      return '<li>' + (svg ? '<span class="cc-pastille' + (p.nb ? '' : ' ac-sans-part') + '"' + (p.nb ? ' style="background:' + p.couleur + '"' : '') +
+        '></span>' : '') + '<span>' + esc(p.nom) + ' : <strong>' + esc(CC.formaterNombre(p.nb, '')) + '</strong> (' + esc(pct(p)) + ')</span></li>';
     }).join('') + '</ul>';
-    return '<section class="ac-repartition" aria-labelledby="ac-repartition-titre"><h3 id="ac-repartition-titre">' + esc(titre) + '</h3>' +
-      (avecCamembert ? '<div class="ac-repartition-corps">' + avecCamembert + liste + '</div>'
-        : '<p class="cc-aide">Camembert affiché pour ' + AM.NB_ZONES_CAMEMBERT + ' zones au plus (ici ' + parts.length +
-          ' zones) : liste triée de la plus grande part à la plus petite.</p>' + liste) +
-      '<p class="cc-aide">Total : ' + esc(CC.formaterNombre(rang.nbRangees, unite)) + ' lignes placées = 100 %.</p></section>';
+    return '<section class="ac-repartition" id="ac-repartition" aria-labelledby="ac-repartition-titre"><h3 id="ac-repartition-titre">' + esc(titre) + '</h3>' +
+      (svg || '<p class="cc-aide">Aucune ligne placée : pas de camembert.</p>') + liste +
+      (parts.some(function (p) { return p.autres; }) ? '<p class="cc-aide">Détail de toutes les zones dans le tableau sous la carte.</p>' : '') +
+      '<p class="cc-aide">Total : ' + esc(CC.formaterNombre(rang.nbRangees, '')) + ' lignes placées = 100 %.</p></section>';
+  }
+
+  /** Texte de survol d'une zone : volume, part des lignes, pourcentage de la population, valeur calculée. */
+  function infosZones(z, rang, calc, r, unite) {
+    const pops = populationsAffichees(z), infos = {};
+    Object.keys(z.zones).forEach(function (code) {
+      const nom = z.zones[code].nom, nb = rang.comptes[code] || 0;
+      const p = pops && pops.zones ? pops.zones[code] : null;
+      const part = rang.nbRangees ? Math.round(nb / rang.nbRangees * 1000) / 10 : 0;
+      let s = nom + (nom !== code && !z.zones[code].reste ? ' (' + code + ')' : '') +
+        '\nVolume : ' + pluriel(nb, 'ligne') + ' (' + CC.formaterNombre(part, '%') + ' des lignes placées)';
+      if (p && p.pop) {
+        s += '\nPourcentage : ' + CC.formaterNombre(Math.round(nb / p.pop * 10000) / 100, '%') + ' de la population (' +
+          CC.formaterNombre(Math.round(p.pop), '') + ' habitants' + (p.estimee ? ', estimée' : '') + ')';
+      } else s += '\nPourcentage : population inconnue';
+      if (calc && r.choix.mode === 'avance') s += '\nValeur affichée : ' + nombre(code in calc.valeurs ? calc.valeurs[code] : null, unite);
+      infos[code] = s;
+    });
+    return infos;
+  }
+
+  /** Classes de la carte : une couleur par zone (8 zones au plus, sans seuils saisis), sinon des intervalles. */
+  function classesCarte(r, z, valeurs, seuils, calc, unite) {
+    const codes = Object.keys(valeurs);
+    if (seuils || !codes.length || Object.keys(z.zones).length > AM.NB_ZONES_LEGENDE_PAR_ZONE) return CC.calculerClasses(valeurs, seuils, unite);
+    const ref = AM.referenceEstBordeaux(r.choix) && calc && calc.bordeaux !== null
+      ? { valeur: calc.bordeaux, libelle: 'Bordeaux', bordeaux: true }
+      : { valeur: codes.reduce(function (s, c) { return s + valeurs[c]; }, 0) / codes.length, libelle: 'Moyenne des zones' };
+    const c = AM.classesParZone(valeurs, z.zones, ref, unite);
+    c.refBordeaux = !!ref.bordeaux;
+    return c;
   }
 
   /** Méthode et cellules signalées (H-P) sous la carte. */
@@ -12950,6 +13104,10 @@ function prechargerCartes() {
           (b.valeur !== null ? ' ; Bordeaux : ' + esc(CC.formaterNombre(Math.round(b.valeur), '')) + ' habitants' : '') + ')</span>' +
           (noms.length ? '<br>Population estimée (part bordelaise, moyenne de trois méthodes) : ' + esc(noms.join(', ')) + '.' : '');
         return s + '</li>';
+      }
+      if (m.type === 'adresses') {
+        return s + ' <span class="cc-nb">(Bordeaux : ' + esc(CC.formaterNombre(b.valeur, '')) + ' adresses distinctes pour ' +
+          esc(CC.formaterNombre(b.lignes, '')) + ' lignes ; une adresse = l’adresse retenue dans la BAN, sinon la position de la ligne)</span></li>';
       }
       if (m.type !== 'nombre') {
         const pl = function (n, nom, adj) { const x = n > 1 ? 's' : ''; return n + ' ' + nom + x + ' ' + adj + x; };
@@ -13074,7 +13232,7 @@ function prechargerCartes() {
     const titre = t.titre.trim(), indicateur = t.indicateur.trim() || (calc ? indicateurAuto(r) : INDICATEUR_DEFAUT);
     const unite = t.unite.trim() || (calc && calc.pourcent ? '%' : '');
     const valeurs = calc ? calc.valeurs : rang.comptes;
-    const classes = CC.calculerClasses(valeurs, seuils, unite);
+    const classes = classesCarte(r, z, valeurs, seuils, calc, unite);
     $('ac-valeurs-resume').textContent = calc ? ' (' + (r.choix.formule === 'libre' ? 'formule libre' : 'calcul choisi') + ')' : '';
     const maille = { id: z.id, zones: z.zones, libelle: z.libelle };
     // Points : lignes situées dans Bordeaux, quel que soit le découpage (même liste pour tous).
@@ -13092,6 +13250,8 @@ function prechargerCartes() {
         ? 'Territoires : chaque ligne est comptée dans son QPV ; les lignes du reste de Bordeaux sont regroupées dans « Hors QPV ».'
         : 'Partition : chaque ligne de Bordeaux est comptée dans la zone qui la contient.';
     const legende = classes.legende.map(function (l) {
+      if (l.reference) return '<li class="ac-legende-ref"><span class="ac-ref-trait" aria-hidden="true"></span><strong>' + esc(l.libelle) + '</strong></li>';
+      if (classes.mode === 'zones') return '<li><span class="cc-pastille" style="background:' + l.couleur + '"></span>' + esc(l.libelle) + '</li>';
       return '<li><span class="cc-pastille" style="background:' + l.couleur + '"></span>' + esc(l.libelle) +
         ' <span class="cc-nb">(' + pluriel(l.nb, 'zone') + ')</span></li>';
     }).join('');
@@ -13123,17 +13283,21 @@ function prechargerCartes() {
       'à l’endroit voulu ; glisser pour se déplacer. Au clavier, sur la carte : + et −, flèches, 0 pour revenir à la carte entière.</p>' +
       '<div class="cc-carte-et-legende"><div class="cc-carte">' +
       CC.construireSvg({ compact: true, maille: maille, valeurs: valeurs, classes: classes, indicateur: indicateur, unite: unite, fond: fondCarte,
-        points: points, absent: 'Sans valeur' }) +
+        points: points, absent: 'Sans valeur', infos: infosZones(z, rang, calc, r, unite) }) +
       '</div><div class="cc-legende"><p class="cc-legende-titre">' + esc(indicateur) + '</p><ul>' + legende +
       (nbSans ? '<li><span class="cc-pastille ac-hachures"></span>Sans valeur <span class="cc-nb">(' + pluriel(nbSans, 'zone') + ')</span></li>' : '') + '</ul>' +
-      (calc ? '<p class="ac-reference">Bordeaux : <strong>' + esc(nombre(calc.bordeaux, unite)) + '</strong></p>' : '') +
-      '<p class="cc-aide">' + (classes.mode === 'seuils' ? 'Classes : seuils choisis.' : 'Classes contenant à peu près le même nombre de zones.') + '</p>' +
+      (calc && !classes.refBordeaux ? '<p class="ac-reference">Bordeaux : <strong>' + esc(nombre(calc.bordeaux, unite)) + '</strong></p>' : '') +
+      '<p class="cc-aide">' + (classes.mode === 'seuils' ? 'Classes : seuils choisis.'
+        : classes.mode === 'zones' ? 'Une couleur par zone. Orange : au-dessus ' + (classes.refBordeaux ? 'de la valeur de Bordeaux' : 'de la moyenne des zones') +
+          ' ; bleu : en dessous. Plus la couleur est foncée, plus l’écart est grand.'
+        : 'Classes contenant à peu près le même nombre de zones.') + '</p>' +
+      '<p class="cc-aide">Survolez une zone pour lire son volume et son pourcentage.</p>' +
+      repartitionHtml(z, rang) +
       (points ? '<p class="cc-legende-titre cc-legende-fond">Sur la carte</p><ul><li class="ac-legende-points">' +
         '<span class="ac-point" style="background:' + CC.COULEUR_POINTS_FICHIER + '"></span>Lignes du fichier <span class="cc-nb">(' +
         pluriel(points.length, 'point') + ')</span></li></ul>' : '') +
       legendeFondHtml(fondCarte, z.id) + '</div></div>' +
       (calc ? methodeHtml(r, calc, unite) : '') +
-      (r.choix.mode === 'repartition' ? repartitionHtml(z, rang, indicateur, unite) : '') +
       '<div class="ac-bilan">' + bilanHtml(rang, r.table.lignes.length, r.dateBan) + '</div>' +
       '<details class="cc-tableau"' + (tableauOuvert ? ' open' : '') + '><summary>Tableau par zone (' + Object.keys(z.zones).length + ' zones)</summary>' +
       '<table><caption class="cc-sr">' + esc(indicateur) + ' par zone</caption><thead><tr><th scope="col">Zone</th><th scope="col">Code</th>' +
